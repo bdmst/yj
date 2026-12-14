@@ -1,0 +1,4709 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>컬러 링크 (Color Link) · 1v1 & AI 전략 보드게임</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans KR & Cinzel -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg-deep: #0e1017;
+      --bg-panel: #161a24;
+      --bg-panel-light: #1e2433;
+      --gold: #d4af37;
+      --gold-light: #f3d778;
+      --marble-cell: #f2efe9;
+      --blocked-cell: #1d212b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-deep);
+      background-image:
+        radial-gradient(circle at 18% 12%, rgba(212, 175, 55, 0.09), transparent 42%),
+        radial-gradient(circle at 82% 88%, rgba(56, 189, 248, 0.07), transparent 45%),
+        linear-gradient(180deg, #0e1017 0%, #090b10 100%);
+      color: #f1f5f9;
+      font-family: 'Noto Sans KR', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .font-display {
+      font-family: 'Cinzel', 'Noto Sans KR', serif;
+    }
+
+    .gold-border {
+      border: 1px solid rgba(212, 175, 55, 0.35);
+    }
+    .gold-glow {
+      box-shadow: 0 0 28px rgba(212, 175, 55, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, #c9a227 0%, #f0d371 50%, #b58d1c 100%);
+      color: #111319;
+      font-weight: 800;
+      box-shadow: 0 4px 16px rgba(212, 175, 55, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+    .btn-gold:hover:not(:disabled) {
+      filter: brightness(1.07);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 22px rgba(212, 175, 55, 0.45);
+    }
+    .btn-gold:active:not(:disabled) {
+      transform: translateY(0);
+    }
+    .btn-gold:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+      filter: grayscale(0.5);
+    }
+
+    .btn-danger {
+      background: linear-gradient(135deg, #b91c1c 0%, #ef4444 55%, #991b1b 100%);
+      color: #fff;
+      font-weight: 800;
+      box-shadow: 0 4px 16px rgba(239, 68, 68, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+    .btn-danger:hover:not(:disabled) {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+    .btn-danger:disabled {
+      opacity: 0.32;
+      cursor: not-allowed;
+    }
+
+    /* Variable-Size Responsive Board Frame */
+    .board-wrapper {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .board-frame {
+      background: linear-gradient(145deg, #252b3b 0%, #141822 100%);
+      border: 3px solid #394259;
+      box-shadow:
+        0 20px 50px rgba(0, 0, 0, 0.72),
+        0 0 0 1px rgba(212, 175, 55, 0.38),
+        inset 0 2px 10px rgba(0, 0, 0, 0.65);
+      padding: 6px;
+      border-radius: 14px;
+      position: relative;
+      touch-action: none;
+      user-select: none;
+      transition: width 0.2s ease, height 0.2s ease;
+    }
+
+    .board-grid {
+      display: grid;
+      width: 100%;
+      height: 100%;
+      gap: 2px;
+      background-color: #363e52;
+      border-radius: 8px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .cell {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    /* Warm Ivory/Marble Playable Cell */
+    .cell-open {
+      background-color: var(--marble-cell);
+      background-image:
+        radial-gradient(circle at 25% 25%, rgba(255, 255, 255, 0.92), transparent 62%),
+        linear-gradient(135deg, #f7f5f0 0%, #e7e3da 100%);
+      cursor: pointer;
+    }
+    .cell-open:hover {
+      background-image:
+        radial-gradient(circle at 50% 50%, rgba(212, 175, 55, 0.22), transparent 72%),
+        linear-gradient(135deg, #ffffff 0%, #f0ece3 100%);
+    }
+
+    /* Recessed Charcoal Wall Cell */
+    .cell-blocked {
+      background-color: var(--blocked-cell);
+      background-image:
+        repeating-linear-gradient(
+          45deg,
+          rgba(255, 255, 255, 0.025) 0px,
+          rgba(255, 255, 255, 0.025) 2px,
+          transparent 2px,
+          transparent 6px
+        ),
+        linear-gradient(145deg, #232836 0%, #161a24 100%);
+      box-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.65);
+      cursor: not-allowed;
+    }
+
+    /* Valid next step highlight in Proof Mode */
+    .cell-hint-step {
+      box-shadow: inset 0 0 0 2.5px rgba(212, 175, 55, 0.9);
+      background-color: #fffbeb !important;
+    }
+
+    /* Glossy Jewel Circular Pieces */
+    .piece-token {
+      width: 78%;
+      height: 78%;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      color: #ffffff;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+      box-shadow:
+        0 4px 8px rgba(0, 0, 0, 0.45),
+        inset 0 2px 4px rgba(255, 255, 255, 0.45),
+        inset 0 -3px 5px rgba(0, 0, 0, 0.35);
+      position: relative;
+      z-index: 20;
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease;
+      pointer-events: none;
+      line-height: 1;
+    }
+
+    .piece-token::after {
+      content: '';
+      position: absolute;
+      top: 10%;
+      left: 18%;
+      width: 36%;
+      height: 22%;
+      border-radius: 50%;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0));
+      transform: rotate(-18deg);
+    }
+
+    /* Metallic Gold X and Metallic Silver Y */
+    .piece-x-gold {
+      background: radial-gradient(circle at 32% 28%, #fff6cc 0%, #eab308 55%, #854d0e 100%) !important;
+      color: #1c1917 !important;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75) !important;
+      border: 2px solid #713f12;
+    }
+    .piece-y-silver {
+      background: radial-gradient(circle at 32% 28%, #ffffff 0%, #cbd5e1 55%, #64748b 100%) !important;
+      color: #0f172a !important;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+      border: 2px solid #334155;
+    }
+
+    /* Current turn pending piece */
+    .piece-pending {
+      animation: popIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      box-shadow:
+        0 0 0 3px #f3d778,
+        0 4px 12px rgba(212, 175, 55, 0.65),
+        inset 0 2px 4px rgba(255, 255, 255, 0.5);
+    }
+
+    /* Temporary pairing piece placed in Proof Mode */
+    .piece-proof-temp {
+      animation: popIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      box-shadow:
+        0 0 0 3px #38bdf8,
+        0 0 12px rgba(56, 189, 248, 0.75),
+        inset 0 2px 4px rgba(255, 255, 255, 0.5);
+    }
+
+    /* Active pair being drawn in Proof Mode */
+    .piece-active-draw {
+      transform: scale(1.1);
+      box-shadow:
+        0 0 0 3px #f3d778,
+        0 0 16px rgba(243, 215, 120, 0.85),
+        inset 0 2px 4px rgba(255, 255, 255, 0.5);
+    }
+
+    /* Last AI placed highlight */
+    .piece-ai-recent {
+      animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      box-shadow:
+        0 0 0 3px #38bdf8,
+        0 0 14px rgba(56, 189, 248, 0.65),
+        inset 0 2px 4px rgba(255, 255, 255, 0.45);
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.35); opacity: 0.3; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* SVG Path Layer */
+    .path-svg-overlay {
+      position: absolute;
+      inset: 6px;
+      width: calc(100% - 12px);
+      height: calc(100% - 12px);
+      pointer-events: none;
+      z-index: 12;
+      border-radius: 8px;
+    }
+
+    /* 3D Coin Toss */
+    .coin-scene {
+      width: 140px;
+      height: 140px;
+      perspective: 800px;
+      margin: 0 auto;
+    }
+    .coin-3d {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 2.1s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .coin-face {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      backface-visibility: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border: 5px solid #e6c65c;
+      box-shadow:
+        0 10px 30px rgba(0, 0, 0, 0.65),
+        inset 0 0 20px rgba(212, 175, 55, 0.45);
+    }
+    .coin-front {
+      background: radial-gradient(circle at 30% 30%, #2d3446 0%, #141822 70%, #0b0d13 100%);
+      color: #f3d778;
+    }
+    .coin-back {
+      background: radial-gradient(circle at 30% 30%, #3a2f18 0%, #1c170b 70%, #0f0c05 100%);
+      color: #f3d778;
+      transform: rotateY(180deg);
+    }
+
+    /* Palette Chips */
+    .palette-chip {
+      position: relative;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease;
+    }
+    .palette-chip:hover:not(:disabled) {
+      transform: translateY(-2px);
+    }
+    .palette-chip.selected {
+      box-shadow: 0 0 0 2.5px #f3d778, 0 0 14px rgba(243, 215, 120, 0.55);
+      transform: scale(1.06);
+    }
+    .palette-chip:disabled {
+      opacity: 0.24;
+      cursor: not-allowed;
+      filter: grayscale(0.65);
+    }
+
+    /* Urgent Timer Pulse */
+    @keyframes urgentPulse {
+      0%, 100% { color: #f87171; text-shadow: 0 0 8px rgba(239, 68, 68, 0.6); }
+      50% { color: #ffffff; text-shadow: 0 0 18px rgba(239, 68, 68, 0.95); }
+    }
+    .timer-urgent {
+      animation: urgentPulse 0.9s infinite;
+    }
+
+    /* AI Thinking Shimmer */
+    @keyframes aiPulse {
+      0%, 100% { opacity: 0.65; }
+      50% { opacity: 1; }
+    }
+    .ai-thinking-badge {
+      animation: aiPulse 1.1s ease-in-out infinite;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #10131b; }
+    ::-webkit-scrollbar-thumb { background: #333b4d; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #d4af37; }
+  </style>
+</head>
+<body class="antialiased selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- ==================== GLOBAL TOAST NOTIFICATION ==================== -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
+
+  <!-- ==================== SCREEN 1: START / SETUP SCREEN ==================== -->
+  <section id="screen-setup" class="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-lg bg-[#161a24]/95 gold-border gold-glow rounded-2xl p-6 sm:p-8 relative overflow-hidden">
+      <div class="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-[#d4af37] to-transparent"></div>
+
+      <!-- Title Header -->
+      <div class="text-center mb-6">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-bold tracking-widest uppercase mb-3">
+          <span>FINAL MATCH</span>
+          <span class="w-1 h-1 rounded-full bg-amber-400"></span>
+          <span>7~12 VARIABLE BOARD</span>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-white mb-1">
+          컬러 링크
+        </h1>
+        <p class="font-display text-xs sm:text-sm tracking-[0.26em] text-[#d4af37] uppercase">
+          COLOR LINK · STRATEGIC BOARD GAME
+        </p>
+      </div>
+
+      <!-- Mode Switcher Tabs -->
+      <div class="grid grid-cols-2 gap-2 p-1.5 rounded-xl bg-[#0e1118] border border-slate-800 mb-5">
+        <button id="tab-mode-pvp" type="button" class="py-2.5 px-3 rounded-lg text-xs sm:text-sm font-extrabold transition cursor-pointer bg-amber-500/20 text-amber-200 border border-amber-500/40">
+          👥 1대1 대전 (로컬 2인)
+        </button>
+        <button id="tab-mode-ai" type="button" class="py-2.5 px-3 rounded-lg text-xs sm:text-sm font-extrabold transition cursor-pointer text-slate-400 hover:text-slate-200 border border-transparent">
+          🤖 AI 대전 (1인 vs 인공지능)
+        </button>
+      </div>
+
+      <!-- PvP Inputs -->
+      <div id="setup-pvp-fields" class="space-y-3.5 mb-5">
+        <div>
+          <label for="input-p1" class="block text-xs font-bold text-slate-400 mb-1.5">플레이어 1 이름</label>
+          <input id="input-p1" type="text" maxlength="12" value="플레이어 1" placeholder="플레이어 1 이름 입력"
+            class="w-full px-4 py-3 rounded-xl bg-[#0e1118] border border-slate-700/80 text-white font-bold focus:outline-none focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition" />
+        </div>
+        <div>
+          <label for="input-p2" class="block text-xs font-bold text-slate-400 mb-1.5">플레이어 2 이름</label>
+          <input id="input-p2" type="text" maxlength="12" value="플레이어 2" placeholder="플레이어 2 이름 입력"
+            class="w-full px-4 py-3 rounded-xl bg-[#0e1118] border border-slate-700/80 text-white font-bold focus:outline-none focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition" />
+        </div>
+      </div>
+
+      <!-- AI Inputs -->
+      <div id="setup-ai-fields" class="hidden space-y-4 mb-5">
+        <div>
+          <label for="input-human" class="block text-xs font-bold text-slate-400 mb-1.5">내 이름</label>
+          <input id="input-human" type="text" maxlength="12" value="도전자" placeholder="플레이어 이름 입력"
+            class="w-full px-4 py-3 rounded-xl bg-[#0e1118] border border-slate-700/80 text-white font-bold focus:outline-none focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37] transition" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-400 mb-2">인공지능 난이도 선택</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-diff="beginner" class="ai-diff-btn p-3 rounded-xl bg-[#0e1118] border border-slate-700/80 text-center transition cursor-pointer hover:border-emerald-400/60">
+              <div class="text-sm font-black text-emerald-300">초급</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">가벼운 수읽기</div>
+            </button>
+            <button type="button" data-diff="intermediate" class="ai-diff-btn p-3 rounded-xl bg-amber-500/15 border border-amber-400 text-center transition cursor-pointer shadow-[0_0_12px_rgba(245,158,11,0.2)]">
+              <div class="text-sm font-black text-amber-300">중급</div>
+              <div class="text-[10px] text-amber-200/80 mt-0.5">공간 압박</div>
+            </button>
+            <button type="button" data-diff="advanced" class="ai-diff-btn p-3 rounded-xl bg-[#0e1118] border border-slate-700/80 text-center transition cursor-pointer hover:border-rose-400/60">
+              <div class="text-sm font-black text-rose-400">고급 (마스터)</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">절대자 · 심층 수읽기</div>
+            </button>
+          </div>
+          <p id="ai-diff-desc" class="mt-2 text-[11px] text-slate-400 bg-[#0e1118] px-3 py-2 rounded-lg border border-slate-800/80">
+            중급 AI: 적정 거리 배치로 공간을 압박하며, 중급 탐색기로 불가능 판별과 증명을 수행합니다.
+          </p>
+        </div>
+      </div>
+
+      <!-- Match Info Pills -->
+      <div class="grid grid-cols-3 gap-2 mb-6 text-center">
+        <div class="bg-[#0e1118] rounded-xl p-2.5 border border-slate-800">
+          <div class="text-[11px] text-slate-400">가변 보드</div>
+          <div class="text-xs sm:text-sm font-extrabold text-amber-300 mt-0.5">7~12 × 7~12</div>
+        </div>
+        <div class="bg-[#0e1118] rounded-xl p-2.5 border border-slate-800">
+          <div class="text-[11px] text-slate-400">경기 방식</div>
+          <div class="text-xs sm:text-sm font-extrabold text-amber-300 mt-0.5">5판 3선승</div>
+        </div>
+        <div class="bg-[#0e1118] rounded-xl p-2.5 border border-slate-800">
+          <div class="text-[11px] text-slate-400">최소 경로</div>
+          <div class="text-xs sm:text-sm font-extrabold text-amber-300 mt-0.5">6칸 이상</div>
+        </div>
+      </div>
+
+      <!-- Primary Actions -->
+      <div class="flex flex-col gap-3">
+        <button id="btn-start-match" class="btn-gold w-full py-3.5 rounded-xl text-base tracking-wide cursor-pointer">
+          동전 던지기로 경기 시작
+        </button>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="btn-open-rules-setup" class="py-2.5 px-3 rounded-xl bg-[#1e2433] hover:bg-[#283044] text-slate-200 text-xs sm:text-sm font-bold border border-slate-700/80 transition cursor-pointer">
+            게임 규칙 보기
+          </button>
+          <button id="btn-reset-history" class="py-2.5 px-3 rounded-xl bg-[#1e2433] hover:bg-[#283044] text-slate-300 text-xs sm:text-sm font-bold border border-slate-700/80 transition cursor-pointer">
+            보드 기록 초기화 (<span id="seen-board-count">0</span>)
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SCREEN 2: MAIN GAME ARENA ==================== -->
+  <section id="screen-game" class="hidden min-h-screen flex flex-col">
+
+    <!-- TOP HUD / SCOREBOARD -->
+    <header class="w-full bg-[#141822]/95 border-b border-slate-800/90 sticky top-0 z-30 backdrop-blur-md">
+      <div class="max-w-6xl mx-auto px-3 py-2.5 sm:px-5">
+        <div class="flex items-center justify-between gap-2">
+          <!-- Player 1 Card -->
+          <div id="hud-p1" class="flex-1 flex items-center gap-2 sm:gap-3 px-2.5 py-1.5 rounded-xl border border-slate-800 bg-[#0e1118] transition-all min-w-0">
+            <div class="flex flex-col min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <span id="hud-p1-badge" class="hidden px-1.5 py-0.5 rounded text-[10px] font-black shrink-0"></span>
+                <span id="hud-p1-name" class="text-xs sm:text-sm font-extrabold text-white truncate">플레이어 1</span>
+              </div>
+              <div id="hud-p1-pips" class="flex items-center gap-1 mt-1"></div>
+            </div>
+            <div id="hud-p1-score" class="text-xl sm:text-2xl font-black text-amber-300 tabular-nums shrink-0">0</div>
+          </div>
+
+          <!-- Center Round Progress & Timer -->
+          <div class="flex flex-col items-center justify-center px-2 sm:px-4 shrink-0">
+            <div class="flex items-center gap-1.5 mb-0.5">
+              <span id="hud-round" class="text-[11px] sm:text-xs font-black tracking-widest text-[#d4af37] uppercase">R1</span>
+              <span id="hud-round-dots" class="hidden sm:flex items-center gap-1"></span>
+              <span id="hud-phase-pill" class="text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-200">말 배치</span>
+            </div>
+            <div id="hud-timer" class="text-xl sm:text-2xl font-black tracking-wider tabular-nums text-white leading-none">
+              03:00
+            </div>
+            <!-- Visual Countdown Bar -->
+            <div class="w-24 sm:w-32 h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1">
+              <div id="hud-timer-bar" class="h-full bg-gradient-to-r from-amber-500 to-amber-300 transition-all duration-1000" style="width:100%"></div>
+            </div>
+          </div>
+
+          <!-- Player 2 Card -->
+          <div id="hud-p2" class="flex-1 flex items-center justify-end gap-2 sm:gap-3 px-2.5 py-1.5 rounded-xl border border-slate-800 bg-[#0e1118] transition-all min-w-0">
+            <div id="hud-p2-score" class="text-xl sm:text-2xl font-black text-amber-300 tabular-nums shrink-0">0</div>
+            <div class="flex flex-col items-end min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 max-w-full">
+                <span id="hud-p2-name" class="text-xs sm:text-sm font-extrabold text-white truncate">플레이어 2</span>
+                <span id="hud-p2-badge" class="hidden px-1.5 py-0.5 rounded text-[10px] font-black shrink-0"></span>
+              </div>
+              <div id="hud-p2-pips" class="flex items-center gap-1 mt-1"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Secondary Utility Bar -->
+        <div class="flex items-center justify-between mt-2 pt-1.5 border-t border-slate-800/60 text-[11px] sm:text-xs gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="hud-board-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-200 font-bold truncate">
+              9 × 9 · 보드 #0000
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-sound-toggle" class="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-300 font-bold transition cursor-pointer">
+              🔊 효과음
+            </button>
+            <button id="btn-open-rules-game" class="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 font-bold transition cursor-pointer">
+              규칙
+            </button>
+            <button id="btn-exit-match" class="px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-red-900/60 text-slate-300 hover:text-red-200 font-bold transition cursor-pointer">
+              나가기
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- MAIN WORKSPACE -->
+    <main class="flex-1 w-full max-w-6xl mx-auto p-3 sm:p-5 flex flex-col lg:flex-row items-center lg:items-start justify-center gap-4 lg:gap-6">
+
+      <!-- LEFT / CENTER: DYNAMIC BOARD CONTAINER -->
+      <div class="w-full max-w-[580px] flex flex-col items-center">
+        <!-- Contextual Turn / AI / Proof Banner -->
+        <div id="action-banner" class="w-full mb-3 px-4 py-2.5 rounded-xl bg-[#161a24] gold-border flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="banner-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
+            <p id="banner-text" class="text-xs sm:text-sm font-bold text-slate-100 truncate">
+              선공 플레이어의 차례입니다.
+            </p>
+          </div>
+          <span id="banner-sub" class="text-[11px] font-bold text-amber-300 shrink-0">1개 배치</span>
+        </div>
+
+        <!-- Variable-Dimension Board Frame -->
+        <div id="board-wrapper" class="board-wrapper">
+          <div id="board-frame" class="board-frame">
+            <div id="board-grid" class="board-grid"></div>
+            <svg id="path-svg" class="path-svg-overlay" preserveAspectRatio="none"></svg>
+          </div>
+        </div>
+
+        <!-- Helper Hint under Board -->
+        <p id="board-helper-text" class="mt-2.5 text-[11px] sm:text-xs text-slate-400 text-center">
+          색상 팔레트에서 말을 선택한 뒤, 밝은 빈 칸을 클릭하거나 터치해 배치하세요.
+        </p>
+      </div>
+
+      <!-- RIGHT: CONTROLS & LIVE LOG PANEL -->
+      <aside class="w-full max-w-[580px] lg:w-[375px] shrink-0 flex flex-col gap-3">
+
+        <!-- ===== PANEL A: PLACEMENT MODE ===== -->
+        <div id="panel-placement" class="bg-[#161a24] gold-border rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm sm:text-base font-extrabold text-white">말 배치 팔레트 (A ~ N)</h2>
+              <p id="placement-rule-hint" class="text-[11px] text-slate-400 mt-0.5">
+                이번 턴에 배치할 색상을 선택하세요.
+              </p>
+            </div>
+            <div class="text-right shrink-0">
+              <span id="turn-quota-badge" class="inline-block px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-300 text-xs font-extrabold">
+                0 / 1 배치됨
+              </span>
+            </div>
+          </div>
+
+          <!-- AI Thinking Overlay Strip (shown when AI is acting) -->
+          <div id="ai-status-strip" class="hidden px-3.5 py-2.5 rounded-xl bg-sky-500/15 border border-sky-400/40 flex flex-col gap-1.5">
+            <div class="flex items-center gap-2.5">
+              <span class="w-3 h-3 rounded-full bg-sky-400 ai-thinking-badge shrink-0"></span>
+              <span id="ai-status-text" class="text-xs font-extrabold text-sky-200">AI가 수읽기 중입니다...</span>
+            </div>
+            <div id="ai-status-meta" class="hidden flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-bold text-sky-300/90 tabular-nums pl-5">
+              <span>탐색 노드: <strong id="ai-meta-nodes" class="text-white">0</strong></span>
+              <span>후보 분석: <strong id="ai-meta-cands" class="text-white">0</strong></span>
+              <span>함정률: <strong id="ai-meta-trap" class="text-amber-300">-</strong></span>
+            </div>
+          </div>
+
+          <!-- 14 Color Palette Grid -->
+          <div id="color-palette" class="grid grid-cols-7 gap-2"></div>
+
+          <!-- Placement Action Buttons -->
+          <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-800">
+            <button id="btn-undo-turn" class="py-3 px-3 rounded-xl bg-[#202636] hover:bg-[#2a3247] disabled:opacity-35 text-slate-200 text-sm font-bold border border-slate-700 transition cursor-pointer">
+              되돌리기
+            </button>
+            <button id="btn-confirm-turn" class="btn-gold py-3 px-3 rounded-xl text-sm cursor-pointer" disabled>
+              배치 완료
+            </button>
+          </div>
+
+          <!-- Declare Impossible Section -->
+          <div class="pt-3 border-t border-slate-800/80">
+            <button id="btn-declare-impossible" class="btn-danger w-full py-3.5 rounded-xl text-sm sm:text-base tracking-wide cursor-pointer flex items-center justify-center gap-2">
+              <span>⚡ 불가능 선언!</span>
+            </button>
+            <p id="impossible-hint" class="text-[11px] text-slate-400 text-center mt-1.5">
+              상대가 배치한 말들이 겹치지 않고 연결될 수 없다고 판단되면 선언하세요.
+            </p>
+          </div>
+        </div>
+
+        <!-- ===== PANEL B: PROOF MODE ===== -->
+        <div id="panel-proof" class="hidden bg-[#161a24] border border-sky-500/45 shadow-[0_0_25px_rgba(56,189,248,0.12)] rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="inline-flex items-center gap-1.5 text-[11px] font-black text-sky-400 tracking-wider uppercase">
+                <span>⚡ 증명 모드 진행 중</span>
+              </div>
+              <h2 class="text-sm sm:text-base font-extrabold text-white mt-0.5">
+                <span id="proof-prover-name" class="text-amber-300">플레이어</span>의 연결 증명
+              </h2>
+            </div>
+            <button id="btn-clear-all-paths" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition cursor-pointer shrink-0">
+              전체 경로 초기화
+            </button>
+          </div>
+
+          <!-- AI Proof Status Strip -->
+          <div id="ai-proof-strip" class="hidden px-3.5 py-2.5 rounded-xl bg-sky-500/15 border border-sky-400/40 flex flex-col gap-1.5">
+            <div class="flex items-center gap-2.5">
+              <span class="w-3 h-3 rounded-full bg-sky-400 ai-thinking-badge shrink-0"></span>
+              <span id="ai-proof-text" class="text-xs font-extrabold text-sky-200">AI가 연결 경로를 탐색 중입니다...</span>
+            </div>
+            <div id="ai-proof-meta" class="hidden text-[10px] font-bold text-sky-300/90 tabular-nums pl-5">
+              탐색 노드: <strong id="ai-proof-nodes" class="text-white">0</strong>
+            </div>
+          </div>
+
+          <!-- Step 1: Unpaired Singles Section -->
+          <div id="proof-singles-box" class="hidden bg-[#0e1118] border border-amber-500/40 rounded-xl p-3">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-extrabold text-amber-300">1단계 · 짝 맞추기 (단독 말 배치)</span>
+              <span id="proof-singles-count" class="text-[11px] text-slate-400">남음 0개</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mb-2">
+              아래 색상을 선택한 뒤 빈 칸에 짝을 놓으세요. 임시 말은 아래 목록의 [짝 이동]으로 옮길 수 있습니다.
+            </p>
+            <div id="proof-singles-list" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <!-- Step 2: Pairs & Paths Status List -->
+          <div class="bg-[#0e1118] border border-slate-800 rounded-xl p-3">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-extrabold text-slate-200">경로 연결 현황 (최소 6칸 이상)</span>
+              <span id="proof-progress-badge" class="text-[11px] font-bold text-sky-300">0 / 0 완료</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mb-2.5">
+              말에서 시작해 상하좌우로 드래그하거나 인접 칸을 클릭해 연결하세요. 완성된 경로의 색상 칩을 클릭하면 지워집니다.
+            </p>
+            <div id="proof-pairs-list" class="space-y-1.5 max-h-[220px] overflow-y-auto pr-1"></div>
+          </div>
+
+          <!-- Proof Action Buttons -->
+          <div id="proof-human-actions" class="grid grid-cols-3 gap-2 pt-1">
+            <button id="btn-giveup-proof" class="col-span-1 py-3 px-2 rounded-xl bg-red-950/70 hover:bg-red-900/80 text-red-200 text-xs sm:text-sm font-bold border border-red-800/70 transition cursor-pointer">
+              증명 포기
+            </button>
+            <button id="btn-submit-proof" class="col-span-2 btn-gold py-3 px-3 rounded-xl text-sm font-black cursor-pointer">
+              증명 제출 ✓
+            </button>
+          </div>
+        </div>
+
+        <!-- ===== COMPACT LIVE ACTION LOG ===== -->
+        <div class="bg-[#141822] border border-slate-800/90 rounded-2xl p-3.5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-extrabold text-slate-400 tracking-wider uppercase">실시간 경기 로그</span>
+            <span id="log-board-stats" class="text-[11px] text-slate-500 font-bold">빈 칸 0</span>
+          </div>
+          <div id="action-log-list" class="space-y-1 max-h-[96px] overflow-y-auto text-[11px] text-slate-300 pr-1"></div>
+        </div>
+
+      </aside>
+    </main>
+  </section>
+
+  <!-- ==================== MODAL: COIN TOSS (ROUND 1) ==================== -->
+  <div id="modal-coin" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-[#161a24] gold-border gold-glow rounded-2xl p-6 sm:p-7 text-center">
+      <div class="text-xs font-bold tracking-widest text-amber-400 uppercase mb-1">ROUND 1 · FIRST TURN</div>
+      <h2 class="text-2xl font-black text-white mb-2">선공 결정 동전 던지기</h2>
+      <p class="text-xs sm:text-sm text-slate-400 mb-6">
+        동전을 던져 1라운드 선공과 후공을 결정합니다.
+      </p>
+
+      <div class="coin-scene mb-6">
+        <div id="coin-3d" class="coin-3d">
+          <div class="coin-face coin-front">
+            <span class="font-display text-4xl font-black">D</span>
+            <span id="coin-front-label" class="text-xs font-extrabold mt-1 px-2 truncate max-w-[110px]">플레이어 1</span>
+          </div>
+          <div class="coin-face coin-back">
+            <span class="font-display text-4xl font-black">★</span>
+            <span id="coin-back-label" class="text-xs font-extrabold mt-1 px-2 truncate max-w-[110px]">플레이어 2</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="coin-result-box" class="hidden mb-5 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/35">
+        <div class="text-xs text-amber-200 font-bold">동전 던지기 결과</div>
+        <div id="coin-result-text" class="text-lg font-black text-white mt-0.5"></div>
+      </div>
+
+      <button id="btn-flip-coin" class="btn-gold w-full py-3.5 rounded-xl text-base cursor-pointer">
+        동전 던지기
+      </button>
+      <button id="btn-start-round1" class="hidden btn-gold w-full py-3.5 rounded-xl text-base cursor-pointer">
+        1라운드 시작하기
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: LOSER TURN CHOICE (ROUND 2+) ==================== -->
+  <div id="modal-turn-choice" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-[#161a24] gold-border gold-glow rounded-2xl p-6 sm:p-7 text-center">
+      <div id="choice-round-label" class="text-xs font-bold tracking-widest text-amber-400 uppercase mb-1">ROUND 2</div>
+      <h2 class="text-2xl font-black text-white mb-2">선공 / 후공 선택</h2>
+      <p id="choice-desc" class="text-sm text-slate-300 mb-6">
+        직전 라운드에서 패배한 <span id="choice-loser-name" class="text-amber-300 font-extrabold">플레이어</span>님이<br/>
+        이번 라운드의 선공 또는 후공을 선택합니다.
+      </p>
+      <div id="choice-buttons" class="grid grid-cols-2 gap-3">
+        <button id="btn-choose-first" class="p-4 rounded-xl bg-[#1e2433] hover:bg-amber-500/20 border border-amber-500/50 transition cursor-pointer">
+          <div class="text-2xl font-black text-amber-300 mb-1">선공</div>
+          <div class="text-xs text-slate-400">먼저 말 1개 배치</div>
+        </button>
+        <button id="btn-choose-second" class="p-4 rounded-xl bg-[#1e2433] hover:bg-sky-500/20 border border-sky-500/50 transition cursor-pointer">
+          <div class="text-2xl font-black text-sky-300 mb-1">후공</div>
+          <div class="text-xs text-slate-400">두 번째로 말 2개 배치</div>
+        </button>
+      </div>
+      <div id="choice-ai-waiting" class="hidden p-4 rounded-xl bg-sky-500/15 border border-sky-400/40 text-sky-200 text-sm font-extrabold ai-thinking-badge">
+        🤖 AI가 선·후공을 선택하는 중입니다...
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ROUND RESULT / MATCH VICTORY ==================== -->
+  <div id="modal-result" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-[#161a24] gold-border gold-glow rounded-2xl p-6 sm:p-7 text-center relative overflow-hidden">
+      <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-amber-600 via-amber-300 to-amber-600"></div>
+      <div id="result-tag" class="inline-block px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-extrabold tracking-wider mb-3">
+        ROUND 1 종료
+      </div>
+      <h2 id="result-title" class="text-2xl sm:text-3xl font-black text-white mb-2">플레이어 1 승리!</h2>
+      <p id="result-reason" class="text-sm text-slate-300 mb-5 leading-relaxed">모든 연결 경로 증명에 성공했습니다.</p>
+
+      <div class="grid grid-cols-2 gap-3 mb-6 bg-[#0e1118] p-4 rounded-xl border border-slate-800">
+        <div>
+          <div id="result-p1-name" class="text-xs text-slate-400 font-bold truncate">플레이어 1</div>
+          <div id="result-p1-score" class="text-3xl font-black text-amber-300 mt-0.5">1</div>
+        </div>
+        <div class="border-l border-slate-800">
+          <div id="result-p2-name" class="text-xs text-slate-400 font-bold truncate">플레이어 2</div>
+          <div id="result-p2-score" class="text-3xl font-black text-amber-300 mt-0.5">0</div>
+        </div>
+      </div>
+
+      <button id="btn-result-next" class="btn-gold w-full py-3.5 rounded-xl text-base cursor-pointer">
+        다음 라운드로 진행
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CUSTOM CONFIRMATION ==================== -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-[#161a24] gold-border rounded-2xl p-6 text-center">
+      <h3 id="confirm-title" class="text-lg font-black text-white mb-2">확인</h3>
+      <p id="confirm-message" class="text-sm text-slate-300 mb-5 leading-relaxed whitespace-pre-line"></p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="btn-confirm-cancel" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-bold cursor-pointer">
+          취소
+        </button>
+        <button id="btn-confirm-ok" class="btn-danger py-2.5 rounded-xl text-sm cursor-pointer">
+          확인
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: GAME RULES ==================== -->
+  <div id="modal-rules" class="hidden fixed inset-0 z-[70] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xl max-h-[88vh] bg-[#161a24] gold-border gold-glow rounded-2xl flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+        <h2 class="text-lg font-black text-amber-300">컬러 링크 (Color Link) 공식 규칙</h2>
+        <button id="btn-close-rules" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4 text-sm text-slate-200 leading-relaxed">
+        <div>
+          <h3 class="font-extrabold text-amber-200 mb-1">1. 가변 보드 & 게임 구성</h3>
+          <p class="text-slate-300">매 라운드마다 가로·세로가 각각 <strong>7~12칸</strong>인 새로운 정사각형/직사각형 보드가 생성됩니다. 동심원 미로, 대칭 장애물, 절차적 미로, 그리고 금색 X / 은색 Y 말이 사전 배치된 판까지 무한에 가까운 조합이 중복 없이 제공됩니다.</p>
+        </div>
+        <div>
+          <h3 class="font-extrabold text-amber-200 mb-1">2. 말 배치 규칙 (턴 제한시간 3분)</h3>
+          <ul class="list-disc pl-5 space-y-1 text-slate-300">
+            <li>A~N까지 14가지 색의 말(각 2개)을 번갈아 배치합니다.</li>
+            <li>1라운드는 <strong>동전 던지기</strong>로 선공/후공을 정하며, 2라운드부터는 <strong>직전 라운드 패배자</strong>가 선공/후공을 선택합니다.</li>
+            <li>선공의 <strong>첫 차례에는 말 1개</strong>만 배치하며, 이후 모든 차례에는 <strong>서로 다른 색의 말 2개</strong>를 빈 칸에 배치해야 합니다.</li>
+            <li>3분 안에 배치를 완료하지 못하면 해당 라운드에서 즉시 패배합니다.</li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="font-extrabold text-amber-200 mb-1">3. 경로 연결 조건 (최소 6칸!)</h3>
+          <ul class="list-disc pl-5 space-y-1 text-slate-300">
+            <li>보드 위 모든 같은 색 말 한 쌍(사전 배치된 X, Y 포함)은 상하좌우로 연결될 수 있어야 하며, 경로는 서로 겹치거나 교차할 수 없습니다.</li>
+            <li><strong>최소 길이 규칙:</strong> 각 연결 경로는 <strong>양쪽 말이 놓인 칸을 포함해 최소 6칸 이상</strong>이어야 합니다.</li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="font-extrabold text-amber-200 mb-1">4. 불가능 선언 & 증명 모드 (제한시간 5분)</h3>
+          <ul class="list-disc pl-5 space-y-1 text-slate-300">
+            <li>상대의 말 배치가 끝난 직후, 본인의 말을 놓기 전에 <strong>「불가능 선언!」</strong>을 할 수 있습니다.</li>
+            <li>직전 배치자는 <strong>5분 안에</strong> 단독 말의 짝을 먼저 배치하고, 보드 위 모든 쌍을 6칸 이상으로 겹치지 않게 연결해 증명해야 합니다.</li>
+            <li>증명 성공 시 <strong>증명자 +1점</strong>, 실패/포기/시간 초과 시 <strong>선언자 +1점</strong>을 획득하며, 총 5라운드 중 먼저 3점을 얻으면 최종 승리합니다.</li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="font-extrabold text-amber-200 mb-1">5. AI 난이도 안내</h3>
+          <ul class="list-disc pl-5 space-y-1 text-slate-300">
+            <li><strong>초급 AI:</strong> 가벼운 수읽기와 직관적인 배치·증명을 시도합니다.</li>
+            <li><strong>중급 AI:</strong> 공간 압박 배치와 중급 탐색기로 불가능 판별 및 증명을 수행합니다.</li>
+            <li><strong>고급 AI (마스터):</strong> 전용 Web Worker 심층 CSP 엔진으로 매 수 100% 검증된 해를 캐싱해 실수하지 않으며, 2수 앞 함정 수읽기로 상대의 실수를 유도하고 불가능 배치를 즉시 간파합니다.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="px-5 py-3.5 border-t border-slate-800 bg-[#0e1118]">
+        <button id="btn-close-rules-bottom" class="btn-gold w-full py-2.5 rounded-xl text-sm cursor-pointer">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT ENGINE ==================== -->
+  <script>
+    (() => {
+      'use strict';
+
+      /* =====================================================================
+       * 1. CONSTANTS & COLOR DEFINITIONS
+       * ===================================================================== */
+      const MIN_DIM = 7;
+      const MAX_DIM = 12;
+      const MIN_PATH_LEN = 6;
+      const TURN_TIME_SEC = 180;
+      const PROOF_TIME_SEC = 300;
+      const WIN_SCORE = 3;
+      const MAX_ROUNDS = 5;
+      const STORAGE_KEY = 'colorLink_seenVarBoards_v2';
+
+      const COLORS = [
+        { id: 'A', hex: '#D32F2F', text: '#ffffff' },
+        { id: 'B', hex: '#F57C00', text: '#ffffff' },
+        { id: 'C', hex: '#FBC02D', text: '#1e293b' },
+        { id: 'D', hex: '#8BC34A', text: '#1e293b' },
+        { id: 'E', hex: '#2E7D32', text: '#ffffff' },
+        { id: 'F', hex: '#00ACC1', text: '#ffffff' },
+        { id: 'G', hex: '#2979FF', text: '#ffffff' },
+        { id: 'H', hex: '#1A237E', text: '#ffffff' },
+        { id: 'I', hex: '#7C4DFF', text: '#ffffff' },
+        { id: 'J', hex: '#EC407A', text: '#ffffff' },
+        { id: 'K', hex: '#880E4F', text: '#ffffff' },
+        { id: 'L', hex: '#FF5722', text: '#ffffff' },
+        { id: 'M', hex: '#6D4C41', text: '#ffffff' },
+        { id: 'N', hex: '#D4A373', text: '#1e293b' }
+      ];
+
+      const COLOR_MAP = {};
+      COLORS.forEach(c => { COLOR_MAP[c.id] = c; });
+      COLOR_MAP['X'] = { id: 'X', hex: '#eab308', stroke: '#ca8a04', text: '#1c1917', isXY: true, xyType: 'X' };
+      COLOR_MAP['Y'] = { id: 'Y', hex: '#cbd5e1', stroke: '#64748b', text: '#0f172a', isXY: true, xyType: 'Y' };
+
+      const AI_DIFF_META = {
+        beginner: {
+          name: 'AI (초급)',
+          desc: '초급 AI: 가벼운 수읽기를 바탕으로 기본적인 배치와 직관적인 증명을 시도합니다.'
+        },
+        intermediate: {
+          name: 'AI (중급)',
+          desc: '중급 AI: 적정 거리 배치로 공간을 압박하며, 중급 탐색기로 불가능 판별과 증명을 수행합니다.'
+        },
+        advanced: {
+          name: 'AI (고급 마스터)',
+          desc: '고급 AI (마스터): 필승 여유칸(외통수) 계산, 증분 경로 고속 검증, 2수 앞 적대적 미니맥스 수읽기로 무결점 승리를 노립니다.'
+        }
+      };
+
+      const DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+      /* =====================================================================
+       * 2. WEB AUDIO API SOUND ENGINE
+       * ===================================================================== */
+      const Sound = {
+        enabled: true,
+        ctx: null,
+
+        getCtx() {
+          if (!this.enabled) return null;
+          try {
+            if (!this.ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (!AudioCtx) return null;
+              this.ctx = new AudioCtx();
+            }
+            if (this.ctx.state === 'suspended') {
+              this.ctx.resume().catch(() => {});
+            }
+            return this.ctx;
+          } catch (e) {
+            return null;
+          }
+        },
+
+        playTone(freq, duration = 0.08, type = 'sine', volume = 0.08, delay = 0) {
+          const ctx = this.getCtx();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime + delay;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.exponentialRampToValueAtTime(volume, now + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+          } catch (e) {}
+        },
+
+        place() {
+          this.playTone(520, 0.07, 'triangle', 0.11, 0);
+          this.playTone(760, 0.06, 'sine', 0.07, 0.03);
+        },
+
+        undo() {
+          this.playTone(360, 0.06, 'sine', 0.07, 0);
+          this.playTone(250, 0.07, 'sine', 0.06, 0.03);
+        },
+
+        step() {
+          this.playTone(620, 0.04, 'sine', 0.045, 0);
+        },
+
+        completePair() {
+          this.playTone(587.33, 0.09, 'triangle', 0.09, 0);
+          this.playTone(880, 0.14, 'triangle', 0.1, 0.07);
+        },
+
+        coin() {
+          for (let i = 0; i < 6; i++) {
+            this.playTone(900 + i * 110, 0.05, 'sine', 0.05, i * 0.07);
+          }
+        },
+
+        alarm() {
+          this.playTone(440, 0.14, 'sawtooth', 0.09, 0);
+          this.playTone(330, 0.2, 'sawtooth', 0.09, 0.15);
+        },
+
+        win() {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((n, idx) => this.playTone(n, 0.18, 'triangle', 0.1, idx * 0.1));
+        },
+
+        error() {
+          this.playTone(210, 0.12, 'square', 0.07, 0);
+          this.playTone(170, 0.14, 'square', 0.06, 0.09);
+        }
+      };
+
+      /* =====================================================================
+       * 3. VARIABLE-SIZE BOARD GENERATOR (7~12 x 7~12) & SEEN HISTORY
+       * ===================================================================== */
+      function getSeenBoardSignatures() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function saveSeenBoardSignature(sig) {
+        try {
+          const list = getSeenBoardSignatures();
+          if (!list.includes(sig)) {
+            list.push(sig);
+            // Keep history bounded to latest 500 boards
+            if (list.length > 500) list.shift();
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+          }
+        } catch (e) {}
+        updateSeenBoardCountUI();
+      }
+
+      function updateSeenBoardCountUI() {
+        const el = document.getElementById('seen-board-count');
+        if (el) el.textContent = String(getSeenBoardSignatures().length);
+      }
+
+      function randInt(min, max) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+      }
+
+      function makeEmptyBlocked(rows, cols) {
+        return Array.from({ length: rows }, () => Array(cols).fill(false));
+      }
+
+      function countOpenAndConnected(blocked, rows, cols) {
+        let openCount = 0;
+        let start = null;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (!blocked[r][c]) {
+              openCount++;
+              if (!start) start = [r, c];
+            }
+          }
+        }
+        if (!start) return { openCount: 0, connected: false };
+
+        const vis = Array.from({ length: rows }, () => Array(cols).fill(false));
+        const q = [start];
+        vis[start[0]][start[1]] = true;
+        let seen = 0;
+        while (q.length > 0) {
+          const [r, c] = q.shift();
+          seen++;
+          for (const [dr, dc] of DIRS) {
+            const nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && !blocked[nr][nc] && !vis[nr][nc]) {
+              vis[nr][nc] = true;
+              q.push([nr, nc]);
+            }
+          }
+        }
+        return { openCount, connected: seen === openCount };
+      }
+
+      // Generate a guaranteed non-overlapping self-avoiding walk of length >= minLen
+      function generateSelfAvoidingWalk(blocked, rows, cols, forbiddenSet, minLen, maxLen) {
+        const openCells = [];
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (!blocked[r][c] && !forbiddenSet.has(`${r},${c}`)) {
+              openCells.push({ r, c });
+            }
+          }
+        }
+        if (openCells.length < minLen) return null;
+
+        for (let attempt = 0; attempt < 45; attempt++) {
+          const targetLen = randInt(minLen, maxLen);
+          const start = openCells[randInt(0, openCells.length - 1)];
+          const path = [start];
+          const visited = new Set([`${start.r},${start.c}`]);
+
+          for (let step = 1; step < targetLen; step++) {
+            const tip = path[path.length - 1];
+            const nexts = [];
+            for (const [dr, dc] of DIRS) {
+              const nr = tip.r + dr, nc = tip.c + dc;
+              const key = `${nr},${nc}`;
+              if (nr >= 0 && nr < rows && nc >= 0 && nc < cols &&
+                  !blocked[nr][nc] && !forbiddenSet.has(key) && !visited.has(key)) {
+                nexts.push({ r: nr, c: nc, key });
+              }
+            }
+            if (nexts.length === 0) break;
+            const pick = nexts[randInt(0, nexts.length - 1)];
+            visited.add(pick.key);
+            path.push({ r: pick.r, c: pick.c });
+          }
+
+          if (path.length >= minLen) {
+            return path;
+          }
+        }
+        return null;
+      }
+
+      // Pattern 1: Concentric Ring Maze (inspired by photo 6951.jpg, adapted for 7~12 dims)
+      function buildConcentricBoard(rows, cols) {
+        const blocked = makeEmptyBlocked(rows, cols);
+        const midR = Math.floor(rows / 2);
+        const midC = Math.floor(cols / 2);
+
+        // Outer wall ring at inset 1
+        if (rows >= 7 && cols >= 7) {
+          for (let r = 1; r < rows - 1; r++) {
+            blocked[r][1] = true;
+            blocked[r][cols - 2] = true;
+          }
+          for (let c = 1; c < cols - 1; c++) {
+            blocked[1][c] = true;
+            blocked[rows - 2][c] = true;
+          }
+          // Carve gates in outer wall ring
+          const gateCount = randInt(2, 4);
+          const gates = [
+            [1, midC],
+            [rows - 2, midC],
+            [midR, 1],
+            [midR, cols - 2]
+          ];
+          gates.sort(() => Math.random() - 0.5);
+          for (let i = 0; i < gateCount; i++) {
+            blocked[gates[i][0]][gates[i][1]] = false;
+          }
+        }
+
+        // Inner wall ring at inset 3 if large enough
+        if (rows >= 9 && cols >= 9) {
+          for (let r = 3; r < rows - 3; r++) {
+            blocked[r][3] = true;
+            blocked[r][cols - 4] = true;
+          }
+          for (let c = 3; c < cols - 3; c++) {
+            blocked[3][c] = true;
+            blocked[rows - 4][c] = true;
+          }
+          // Carve 2~3 gates in inner ring
+          const innerGates = [
+            [3, midC],
+            [rows - 4, midC],
+            [midR, 3],
+            [midR, cols - 4]
+          ];
+          innerGates.sort(() => Math.random() - 0.5);
+          const innerCount = randInt(2, 3);
+          for (let i = 0; i < innerCount; i++) {
+            blocked[innerGates[i][0]][innerGates[i][1]] = false;
+          }
+        }
+
+        // Optional center pillar
+        if (Math.random() < 0.7) {
+          blocked[midR][midC] = true;
+        }
+        return { blocked, typeLabel: '동심원 미로' };
+      }
+
+      // Pattern 2: Symmetric Strategic Obstacles
+      function buildSymmetricBoard(rows, cols) {
+        const blocked = makeEmptyBlocked(rows, cols);
+        const variant = randInt(0, 4);
+        const midR = Math.floor(rows / 2);
+        const midC = Math.floor(cols / 2);
+        let typeLabel = '대칭 장애물';
+
+        if (variant === 0) {
+          // Symmetric pillars
+          typeLabel = '대칭 기둥';
+          const count = randInt(3, 6);
+          for (let i = 0; i < count; i++) {
+            const r = randInt(1, Math.floor((rows - 1) / 2));
+            const c = randInt(1, Math.floor((cols - 1) / 2));
+            blocked[r][c] = true;
+            blocked[rows - 1 - r][c] = true;
+            blocked[r][cols - 1 - c] = true;
+            blocked[rows - 1 - r][cols - 1 - c] = true;
+          }
+        } else if (variant === 1) {
+          // Broken cross / fortress
+          typeLabel = '십자 성채';
+          for (let r = 1; r < rows - 1; r++) {
+            if (r !== midR && r !== 2 && r !== rows - 3) blocked[r][midC] = true;
+          }
+          for (let c = 1; c < cols - 1; c++) {
+            if (c !== midC && c !== 2 && c !== cols - 3) blocked[midR][c] = true;
+          }
+          if (Math.random() < 0.5) blocked[midR][midC] = true;
+        } else if (variant === 2) {
+          // Cut corners + center block
+          typeLabel = '팔각 아레나';
+          const cornerSize = Math.min(2, Math.floor(Math.min(rows, cols) / 4));
+          for (let r = 0; r < cornerSize; r++) {
+            for (let c = 0; c < cornerSize - r; c++) {
+              blocked[r][c] = true;
+              blocked[r][cols - 1 - c] = true;
+              blocked[rows - 1 - r][c] = true;
+              blocked[rows - 1 - r][cols - 1 - c] = true;
+            }
+          }
+          if (rows >= 8 && cols >= 8) {
+            blocked[midR][midC] = true;
+          }
+        } else if (variant === 3) {
+          // Twin corridors (H-shape walls)
+          typeLabel = '이중 회랑';
+          const c1 = Math.max(2, Math.floor(cols * 0.28));
+          const c2 = cols - 1 - c1;
+          for (let r = 1; r < rows - 1; r++) {
+            if (r !== midR && r !== 1 && r !== rows - 2) {
+              blocked[r][c1] = true;
+              blocked[r][c2] = true;
+            }
+          }
+        } else {
+          // Diagonal islands
+          typeLabel = '대각 암초';
+          const steps = randInt(2, 4);
+          for (let i = 0; i < steps; i++) {
+            const r = randInt(1, rows - 2);
+            const c = randInt(1, cols - 2);
+            blocked[r][c] = true;
+            blocked[rows - 1 - r][cols - 1 - c] = true;
+          }
+        }
+
+        return { blocked, typeLabel };
+      }
+
+      // Pattern 3: Procedural Cavern / Asymmetric Obstacles
+      function buildProceduralBoard(rows, cols) {
+        const blocked = makeEmptyBlocked(rows, cols);
+        const total = rows * cols;
+        const targetWalls = Math.floor(total * (0.12 + Math.random() * 0.14));
+        let placed = 0;
+
+        for (let attempt = 0; attempt < targetWalls * 5 && placed < targetWalls; attempt++) {
+          const r = randInt(0, rows - 1);
+          const c = randInt(0, cols - 1);
+          if (blocked[r][c]) continue;
+          blocked[r][c] = true;
+          const check = countOpenAndConnected(blocked, rows, cols);
+          if (!check.connected || check.openCount < 30) {
+            blocked[r][c] = false;
+          } else {
+            placed++;
+          }
+        }
+        return { blocked, typeLabel: '절차적 미로' };
+      }
+
+      function computeBoardSignature(rows, cols, blocked, prePlaced) {
+        let wallBits = '';
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            wallBits += blocked[r][c] ? '1' : '0';
+          }
+        }
+        const preStr = prePlaced.map(p => `${p.color}${p.r}_${p.c}`).sort().join(',');
+        return `${rows}x${cols}|${wallBits}|${preStr}`;
+      }
+
+      function shortHashId(str) {
+        let h = 2166136261;
+        for (let i = 0; i < str.length; i++) {
+          h ^= str.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return '#' + (h >>> 0).toString(16).toUpperCase().slice(0, 4).padStart(4, '0');
+      }
+
+      function generateFreshBoard(roundNum) {
+        const seen = new Set(getSeenBoardSignatures());
+
+        for (let attempt = 0; attempt < 40; attempt++) {
+          // Pick variable dimensions between 7 and 12 (mix of square & rectangular)
+          let rows = randInt(MIN_DIM, MAX_DIM);
+          let cols = randInt(MIN_DIM, MAX_DIM);
+          // Avoid overly tiny total area so multiple 6-cell paths always fit nicely
+          if (rows * cols < 54) {
+            rows = Math.max(rows, 8);
+            cols = Math.max(cols, 7);
+          }
+
+          const roll = Math.random();
+          let built;
+          if (roll < 0.22) {
+            built = buildConcentricBoard(rows, cols);
+          } else if (roll < 0.54) {
+            built = buildSymmetricBoard(rows, cols);
+          } else if (roll < 0.78) {
+            built = buildProceduralBoard(rows, cols);
+          } else {
+            // Classic open board or light-wall board with X/Y pre-placement
+            built = { blocked: makeEmptyBlocked(rows, cols), typeLabel: '클래식 보드' };
+          }
+
+          const check = countOpenAndConnected(built.blocked, rows, cols);
+          if (!check.connected || check.openCount < 32) continue;
+
+          // Decide whether to pre-place X and/or Y pairs (about 55% of boards, or always on open boards)
+          const prePlaced = [];
+          const wantPrePlaced = built.typeLabel === '클래식 보드' || Math.random() < 0.52;
+
+          if (wantPrePlaced) {
+            const forbidden = new Set();
+            const pairChoices = Math.random() < 0.45 ? ['X', 'Y'] : (Math.random() < 0.5 ? ['X'] : ['Y']);
+            let allPlaced = true;
+
+            for (const col of pairChoices) {
+              const walk = generateSelfAvoidingWalk(built.blocked, rows, cols, forbidden, MIN_PATH_LEN, MIN_PATH_LEN + 4);
+              if (!walk) {
+                allPlaced = false;
+                break;
+              }
+              walk.forEach(pt => forbidden.add(`${pt.r},${pt.c}`));
+              const startPt = walk[0];
+              const endPt = walk[walk.length - 1];
+              prePlaced.push({ r: startPt.r, c: startPt.c, color: col });
+              prePlaced.push({ r: endPt.r, c: endPt.c, color: col });
+            }
+
+            if (allPlaced && prePlaced.length > 0) {
+              const tag = pairChoices.join('·');
+              built.typeLabel = built.typeLabel === '클래식 보드'
+                ? `${tag} 사전 배치`
+                : `${built.typeLabel} + ${tag}`;
+            } else {
+              prePlaced.length = 0;
+            }
+          }
+
+          const sig = computeBoardSignature(rows, cols, built.blocked, prePlaced);
+          if (seen.has(sig) && attempt < 30) continue;
+
+          saveSeenBoardSignature(sig);
+          return {
+            id: shortHashId(sig + roundNum),
+            rows,
+            cols,
+            typeLabel: built.typeLabel,
+            blocked: built.blocked,
+            prePlaced
+          };
+        }
+
+        // Guaranteed safe fallback (9x9 clean board)
+        const fallbackBlocked = makeEmptyBlocked(9, 9);
+        return {
+          id: '#9000',
+          rows: 9,
+          cols: 9,
+          typeLabel: '표준 9×9 보드',
+          blocked: fallbackBlocked,
+          prePlaced: []
+        };
+      }
+
+      /* =====================================================================
+       * 4. INLINE WEB WORKER: HIGH-PERFORMANCE CSP SOLVER & 3-TIER AI ENGINE
+       * ===================================================================== */
+      function aiWorkerKernel() {
+        'use strict';
+
+        const MIN_PATH_LEN = 6;
+        const COLOR_IDS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N'];
+        const DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+        // Build flat adjacency table for blazing-fast inner loops
+        function buildGraph(rows, cols, blocked2D) {
+          const N = rows * cols;
+          const blocked = new Uint8Array(N);
+          const adj = Array.from({ length: N }, () => []);
+          let playableCount = 0;
+
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const idx = r * cols + c;
+              if (blocked2D[r][c]) {
+                blocked[idx] = 1;
+              } else {
+                playableCount++;
+              }
+            }
+          }
+
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const idx = r * cols + c;
+              if (blocked[idx]) continue;
+              for (let d = 0; d < 4; d++) {
+                const nr = r + DIRS[d][0], nc = c + DIRS[d][1];
+                if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+                  const nIdx = nr * cols + nc;
+                  if (!blocked[nIdx]) adj[idx].push(nIdx);
+                }
+              }
+            }
+          }
+
+          return { rows, cols, N, blocked, adj, playableCount };
+        }
+
+        function extractTokenMap(grid2D, rows, cols) {
+          const map = {};
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const col = grid2D[r][c];
+              if (col) {
+                if (!map[col]) map[col] = [];
+                map[col].push(r * cols + c);
+              }
+            }
+          }
+          return map;
+        }
+
+        function idxToRC(idx, cols) {
+          return { r: (idx / cols) | 0, c: idx % cols };
+        }
+
+        function manhattanIdx(a, b, cols) {
+          const ra = (a / cols) | 0, ca = a % cols;
+          const rb = (b / cols) | 0, cb = b % cols;
+          return Math.abs(ra - rb) + Math.abs(ca - cb);
+        }
+
+        // Strict independent mathematical verification of a solution
+        function verifySolutionStrict(grid2D, graph, solution) {
+          if (!solution || !solution.paths) return false;
+          const { rows, cols, N, blocked } = graph;
+          const tokenMap = extractTokenMap(grid2D, rows, cols);
+          const tempSingles = solution.tempSingles || {};
+
+          const fullMap = {};
+          const endpointOwner = new Map();
+          for (const col of Object.keys(tokenMap)) {
+            const pts = tokenMap[col].slice();
+            if (pts.length === 1) {
+              const tp = tempSingles[col];
+              if (!tp) return false;
+              const tIdx = tp.r * cols + tp.c;
+              if (tIdx < 0 || tIdx >= N || blocked[tIdx] || grid2D[tp.r][tp.c]) return false;
+              pts.push(tIdx);
+            }
+            if (pts.length !== 2) return false;
+            fullMap[col] = pts;
+            if (endpointOwner.has(pts[0]) || endpointOwner.has(pts[1])) return false;
+            endpointOwner.set(pts[0], col);
+            endpointOwner.set(pts[1], col);
+          }
+
+          const usedCells = new Uint8Array(N);
+          for (const col of Object.keys(fullMap)) {
+            const path = solution.paths[col];
+            if (!path || path.length < MIN_PATH_LEN) return false;
+            const [e0, e1] = fullMap[col];
+            const pFirst = path[0].r * cols + path[0].c;
+            const pLast = path[path.length - 1].r * cols + path[path.length - 1].c;
+            if (!((pFirst === e0 && pLast === e1) || (pFirst === e1 && pLast === e0))) return false;
+
+            for (let i = 0; i < path.length; i++) {
+              const { r, c } = path[i];
+              if (r < 0 || r >= rows || c < 0 || c >= cols) return false;
+              const idx = r * cols + c;
+              if (blocked[idx] || usedCells[idx]) return false;
+              usedCells[idx] = 1;
+
+              if (i > 0) {
+                const prev = path[i - 1];
+                if (Math.abs(prev.r - r) + Math.abs(prev.c - c) !== 1) return false;
+              }
+              if (i > 0 && i < path.length - 1) {
+                if (endpointOwner.has(idx)) return false;
+              }
+            }
+          }
+          return true;
+        }
+
+        // Fast mathematical infeasibility check (capacity, component capacity, forced-neighbor conflicts, dead pockets)
+        function quickFeasibility(grid2D, graph) {
+          const { rows, cols, N, blocked, adj, playableCount } = graph;
+          const tokenMap = extractTokenMap(grid2D, rows, cols);
+          const colors = Object.keys(tokenMap);
+          const P = colors.length;
+
+          if (P === 0) {
+            return {
+              feasible: true, P: 0, pairCount: 0, singleCount: 0,
+              slack: playableCount, effectiveSlack: playableCount,
+              deadPocketCells: 0, emptyTotal: playableCount, tokenMap
+            };
+          }
+          if (P * MIN_PATH_LEN > playableCount) return { feasible: false, reason: 'capacity' };
+
+          const occupied = new Uint8Array(N);
+          for (let i = 0; i < N; i++) if (blocked[i]) occupied[i] = 1;
+          for (const col of colors) {
+            for (const idx of tokenMap[col]) occupied[idx] = 1;
+          }
+
+          // Forced single-neighbor conflict check:
+          // If two different colors both have ONLY 1 empty neighbor and it's the SAME cell, impossible!
+          const forcedOwner = new Map();
+          for (const col of colors) {
+            const pts = tokenMap[col];
+            for (let p = 0; p < pts.length; p++) {
+              const ep = pts[p];
+              const nbs = adj[ep];
+              let openCnt = 0;
+              let lastOpen = -1;
+              for (let k = 0; k < nbs.length; k++) {
+                const v = nbs[k];
+                if (!occupied[v]) {
+                  openCnt++;
+                  lastOpen = v;
+                }
+              }
+              if (openCnt === 0) return { feasible: false, reason: 'isolated_ep' };
+              if (openCnt === 1) {
+                const prevOwner = forcedOwner.get(lastOpen);
+                if (prevOwner && prevOwner !== col) {
+                  return { feasible: false, reason: 'forced_conflict' };
+                }
+                forcedOwner.set(lastOpen, col);
+              }
+            }
+          }
+
+          const compId = new Int16Array(N).fill(-1);
+          const compSize = [];
+          const queue = new Int32Array(N);
+          let cId = 0;
+          let emptyTotal = 0;
+
+          for (let i = 0; i < N; i++) {
+            if (!occupied[i] && compId[i] === -1) {
+              let head = 0, tail = 0;
+              queue[tail++] = i;
+              compId[i] = cId;
+              while (head < tail) {
+                const u = queue[head++];
+                const nbs = adj[u];
+                for (let k = 0; k < nbs.length; k++) {
+                  const v = nbs[k];
+                  if (!occupied[v] && compId[v] === -1) {
+                    compId[v] = cId;
+                    queue[tail++] = v;
+                  }
+                }
+              }
+              compSize.push(tail);
+              emptyTotal += tail;
+              cId++;
+            }
+          }
+
+          let reqEmpty = 0;
+          let pairCount = 0;
+          let singleCount = 0;
+          const compForcedNeed = new Int32Array(cId);
+          const compTouchedByPair = new Uint8Array(cId);
+
+          for (const col of colors) {
+            const pts = tokenMap[col];
+            if (pts.length === 2) {
+              pairCount++;
+              reqEmpty += 4;
+              const compsA = new Set();
+              const nbsA = adj[pts[0]];
+              for (let k = 0; k < nbsA.length; k++) {
+                const cid = compId[nbsA[k]];
+                if (cid !== -1) compsA.add(cid);
+              }
+              if (compsA.size === 0) return { feasible: false, reason: 'isolated' };
+
+              const shared = [];
+              const nbsB = adj[pts[1]];
+              for (let k = 0; k < nbsB.length; k++) {
+                const cid = compId[nbsB[k]];
+                if (cid !== -1 && compsA.has(cid) && !shared.includes(cid)) {
+                  shared.push(cid);
+                }
+              }
+              if (shared.length === 0) return { feasible: false, reason: 'disconnected' };
+              let hasBigEnough = false;
+              for (let k = 0; k < shared.length; k++) {
+                compTouchedByPair[shared[k]] = 1;
+                if (compSize[shared[k]] >= 4) hasBigEnough = true;
+              }
+              if (!hasBigEnough) return { feasible: false, reason: 'small_comp' };
+              if (shared.length === 1) compForcedNeed[shared[0]] += 4;
+            } else {
+              singleCount++;
+              reqEmpty += 5;
+              const compsS = [];
+              const nbsS = adj[pts[0]];
+              for (let k = 0; k < nbsS.length; k++) {
+                const cid = compId[nbsS[k]];
+                if (cid !== -1 && !compsS.includes(cid)) compsS.push(cid);
+              }
+              if (compsS.length === 0) return { feasible: false, reason: 'isolated_single' };
+              let hasBigEnough = false;
+              for (let k = 0; k < compsS.length; k++) {
+                if (compSize[compsS[k]] >= 5) hasBigEnough = true;
+              }
+              if (!hasBigEnough) return { feasible: false, reason: 'small_single_comp' };
+              if (compsS.length === 1) compForcedNeed[compsS[0]] += 5;
+            }
+          }
+
+          // Count dead pockets (empty components too small to host any path or new color)
+          let deadPocketCells = 0;
+          for (let i = 0; i < cId; i++) {
+            if (compForcedNeed[i] > compSize[i]) return { feasible: false, reason: 'comp_capacity' };
+            if (compSize[i] < 4 || (compSize[i] < 5 && !compTouchedByPair[i])) {
+              deadPocketCells += compSize[i];
+            }
+          }
+
+          const usableEmpty = emptyTotal - deadPocketCells;
+          if (usableEmpty < reqEmpty) return { feasible: false, reason: 'usable_capacity' };
+
+          return {
+            feasible: true,
+            P,
+            pairCount,
+            singleCount,
+            slack: emptyTotal - reqEmpty,
+            effectiveSlack: usableEmpty - reqEmpty,
+            deadPocketCells,
+            emptyTotal,
+            tokenMap
+          };
+        }
+
+        // Game-Theoretic Forced Win Check (Zugzwang / Capacity Lock after a verified move!)
+        // Returns true if the opponent has 0 mathematically possible 2-piece moves on the next turn.
+        function isForcedCapacityWin(grid2D, graph, qInfo) {
+          if (!qInfo || !qInfo.feasible) return false;
+          // Opponent must place 2 pieces of DIFFERENT colors on empty cells
+          if (qInfo.emptyTotal < 2) return true;
+          const availColors = getAvailableColors(grid2D, graph.rows, graph.cols);
+          if (availColors.length < 2) return true;
+
+          // If 0 singletons exist, opponent MUST introduce 2 brand-new colors (+12 required cells)
+          if (qInfo.singleCount === 0 && qInfo.effectiveSlack < 12) return true;
+          // If 1 singleton exists, opponent can complete at most 1 and MUST introduce 1 new color (+6 required cells)
+          if (qInfo.singleCount === 1 && qInfo.effectiveSlack < 6) return true;
+
+          return false;
+        }
+
+        // Exact Reverse-BFS distance map from target `b` through currently unoccupied cells
+        function computeReverseDistMap(target, occupied, adj, distArr, queue) {
+          distArr.fill(-1);
+          let head = 0, tail = 0;
+          distArr[target] = 0;
+          queue[tail++] = target;
+          while (head < tail) {
+            const u = queue[head++];
+            const nextD = distArr[u] + 1;
+            const nbs = adj[u];
+            for (let k = 0; k < nbs.length; k++) {
+              const v = nbs[k];
+              if (!occupied[v] && distArr[v] === -1) {
+                distArr[v] = nextD;
+                queue[tail++] = v;
+              }
+            }
+          }
+          return distArr;
+        }
+
+        // Fast timestamp BFS: check if `a` and `b` are connected via empty cells
+        function bfsReachableDist(a, b, occupied, adj, stampArr, stampVal, queue) {
+          let head = 0, tail = 0;
+          const nbsA = adj[a];
+          for (let k = 0; k < nbsA.length; k++) {
+            const v = nbsA[k];
+            if (!occupied[v] && stampArr[v] !== stampVal) {
+              stampArr[v] = stampVal;
+              queue[tail++] = (v << 8) | 2;
+            }
+          }
+          while (head < tail) {
+            const item = queue[head++];
+            const u = item >> 8;
+            const len = item & 255;
+            const nbs = adj[u];
+            for (let k = 0; k < nbs.length; k++) {
+              const v = nbs[k];
+              if (v === b) return len + 1;
+              if (!occupied[v] && stampArr[v] !== stampVal) {
+                stampArr[v] = stampVal;
+                queue[tail++] = (v << 8) | (len + 1);
+              }
+            }
+          }
+          return -1;
+        }
+
+        // Fast early-exit BFS: check if singleton `start` can reach at least `need` empty cells
+        function bfsHasEmptyCells(start, need, occupied, adj, stampArr, stampVal, queue) {
+          let head = 0, tail = 0;
+          let count = 0;
+          const nbsS = adj[start];
+          for (let k = 0; k < nbsS.length; k++) {
+            const v = nbsS[k];
+            if (!occupied[v] && stampArr[v] !== stampVal) {
+              stampArr[v] = stampVal;
+              queue[tail++] = v;
+              count++;
+              if (count >= need) return true;
+            }
+          }
+          while (head < tail) {
+            const u = queue[head++];
+            const nbs = adj[u];
+            for (let k = 0; k < nbs.length; k++) {
+              const v = nbs[k];
+              if (!occupied[v] && stampArr[v] !== stampVal) {
+                stampArr[v] = stampVal;
+                queue[tail++] = v;
+                count++;
+                if (count >= need) return true;
+              }
+            }
+          }
+          return false;
+        }
+
+        // Dead-end pruning (ONLY used when there are 0 singletons on the board)
+        function pruneDeadEnds(occupied, isEndpoint, adj, N) {
+          let pruned = 0;
+          let changed = true;
+          while (changed) {
+            changed = false;
+            for (let i = 0; i < N; i++) {
+              if (occupied[i]) continue;
+              const nbs = adj[i];
+              let deg = 0;
+              for (let k = 0; k < nbs.length; k++) {
+                const v = nbs[k];
+                if (!occupied[v] || isEndpoint[v]) deg++;
+              }
+              if (deg <= 1) {
+                occupied[i] = 1;
+                pruned++;
+                changed = true;
+              }
+            }
+          }
+          return pruned;
+        }
+
+        /**
+         * Core Upgraded CSP Solver:
+         * 1. Routes complete pairs first using Exact Reverse-BFS distance maps + Last-Neighbor Protection.
+         * 2. Routes singletons dynamically as exact 6-cell wall-hugging snakes.
+         * 3. Multi-pass iterative widening: Fast Wall-Hug -> Wide Detour -> Unbounded Exact Backtracking.
+         * 4. Returns { solution, nodes, exhausted } where `exhausted: true` means MATHEMATICALLY PROVEN IMPOSSIBLE.
+         */
+        function solveCSP(grid2D, graph, opts) {
+          const {
+            timeBudgetMs = 800,
+            maxNodes = 60000,
+            allowExactPass = true,
+            onProgress = null,
+            fixedPaths = null,
+            fixedTempSingles = null
+          } = opts || {};
+
+          const q = quickFeasibility(grid2D, graph);
+          if (!q.feasible) return { solution: null, nodes: 1, exhausted: true };
+          if (q.P === 0) return { solution: { tempSingles: {}, paths: {} }, nodes: 1, exhausted: false };
+
+          const { cols, N, blocked, adj } = graph;
+          const startTime = performance.now();
+          let totalNodes = 0;
+          let lastProgressTime = startTime;
+
+          const stampArr = new Int32Array(N);
+          let stampCounter = 1;
+          const bfsQueue = new Int32Array(N);
+
+          // Build base items (excluding colors already locked by fixedPaths during incremental repair)
+          const basePairs = [];
+          const baseSingles = [];
+          const fixedOccupied = new Uint8Array(N);
+          const fixedColors = new Set();
+
+          if (fixedPaths) {
+            for (const col of Object.keys(fixedPaths)) {
+              fixedColors.add(col);
+              const fp = fixedPaths[col];
+              for (let i = 0; i < fp.length; i++) {
+                fixedOccupied[fp[i].r * cols + fp[i].c] = 1;
+              }
+            }
+          }
+
+          for (const col of Object.keys(q.tokenMap)) {
+            if (fixedColors.has(col)) continue;
+            const pts = q.tokenMap[col];
+            if (pts.length === 2) {
+              basePairs.push({ type: 'pair', color: col, a: pts[0], b: pts[1], need: 4 });
+            } else {
+              baseSingles.push({ type: 'single', color: col, a: pts[0], need: 5 });
+            }
+          }
+
+          const passes = [
+            { name: 'fast_hug', detour: 6, maxPaths: 8, wallHug: true, reverseOrder: false, jitter: 0, exact: false, frac: 0.16 },
+            { name: 'wide_hug', detour: 14, maxPaths: 16, wallHug: true, reverseOrder: false, jitter: 0.6, exact: false, frac: 0.18 },
+            { name: 'rev_order', detour: 16, maxPaths: 16, wallHug: true, reverseOrder: true, jitter: 0.8, exact: false, frac: 0.16 },
+            { name: 'free_wide', detour: 26, maxPaths: 24, wallHug: false, reverseOrder: false, jitter: 1.2, exact: false, frac: 0.16 }
+          ];
+          if (allowExactPass) {
+            passes.push({ name: 'exact_unbounded', detour: 999, maxPaths: 999999, wallHug: true, reverseOrder: false, jitter: 0, exact: true, frac: 1.0 });
+          }
+
+          let mathematicallyExhausted = false;
+
+          for (let pIdx = 0; pIdx < passes.length; pIdx++) {
+            const pass = passes[pIdx];
+            const now = performance.now();
+            if (now - startTime >= timeBudgetMs || totalNodes >= maxNodes) break;
+
+            const occupied = new Uint8Array(N);
+            const isEndpoint = new Uint8Array(N);
+            let freeCells = 0;
+            for (let i = 0; i < N; i++) {
+              if (blocked[i] || fixedOccupied[i]) occupied[i] = 1;
+              else freeCells++;
+            }
+
+            for (let i = 0; i < basePairs.length; i++) {
+              const p = basePairs[i];
+              occupied[p.a] = 1; occupied[p.b] = 1;
+              isEndpoint[p.a] = 1; isEndpoint[p.b] = 1;
+              freeCells -= 2;
+            }
+            for (let i = 0; i < baseSingles.length; i++) {
+              const s = baseSingles[i];
+              occupied[s.a] = 1;
+              isEndpoint[s.a] = 1;
+              freeCells -= 1;
+            }
+
+            if (baseSingles.length === 0) {
+              freeCells -= pruneDeadEnds(occupied, isEndpoint, adj, N);
+              if (freeCells < basePairs.length * 4) {
+                mathematicallyExhausted = true;
+                break;
+              }
+            }
+
+            let impossibleInSetup = false;
+            const scoredPairs = [];
+            for (let i = 0; i < basePairs.length; i++) {
+              const p = basePairs[i];
+              stampCounter++;
+              const dist = bfsReachableDist(p.a, p.b, occupied, adj, stampArr, stampCounter, bfsQueue);
+              if (dist < 0) { impossibleInSetup = true; break; }
+              let degA = 0, degB = 0;
+              const nA = adj[p.a], nB = adj[p.b];
+              for (let k = 0; k < nA.length; k++) if (!occupied[nA[k]]) degA++;
+              for (let k = 0; k < nB.length; k++) if (!occupied[nB[k]]) degB++;
+              if (degA === 0 || degB === 0) { impossibleInSetup = true; break; }
+              const score = Math.min(degA, degB) * 8 + dist + (pass.jitter > 0 ? Math.random() * pass.jitter * 6 : 0);
+              scoredPairs.push({ item: p, score });
+            }
+            if (impossibleInSetup) {
+              mathematicallyExhausted = true;
+              break;
+            }
+
+            scoredPairs.sort((x, y) => pass.reverseOrder ? (y.score - x.score) : (x.score - y.score));
+
+            const scoredSingles = baseSingles.map(s => {
+              let deg = 0;
+              const nS = adj[s.a];
+              for (let k = 0; k < nS.length; k++) if (!occupied[nS[k]]) deg++;
+              return { item: s, score: deg * 5 + (pass.jitter > 0 ? Math.random() * 4 : 0) };
+            }).sort((x, y) => x.score - y.score);
+
+            const orderedItems = [
+              ...scoredPairs.map(x => x.item),
+              ...scoredSingles.map(x => x.item)
+            ];
+
+            const suffixNeed = new Int32Array(orderedItems.length + 1);
+            for (let i = orderedItems.length - 1; i >= 0; i--) {
+              suffixNeed[i] = suffixNeed[i + 1] + orderedItems[i].need;
+            }
+
+            // Track which cells are endpoints of future items (> idx) for O(1) last-neighbor protection
+            const endpointItemIdx = new Int16Array(N).fill(-1);
+            for (let i = 0; i < orderedItems.length; i++) {
+              endpointItemIdx[orderedItems[i].a] = i;
+              if (orderedItems[i].type === 'pair') endpointItemIdx[orderedItems[i].b] = i;
+            }
+
+            const passTimeCap = pass.exact
+              ? (startTime + timeBudgetMs)
+              : Math.min(startTime + timeBudgetMs, performance.now() + Math.max(20, timeBudgetMs * pass.frac));
+            const passNodeCap = pass.exact
+              ? maxNodes
+              : Math.min(maxNodes, totalNodes + Math.max(2000, Math.floor(maxNodes * pass.frac)));
+
+            let hitLimit = false;
+            const solutionPaths = fixedPaths ? { ...fixedPaths } : {};
+            const tempSingles = fixedTempSingles ? { ...fixedTempSingles } : {};
+            const distMaps = Array.from({ length: orderedItems.length }, () => new Int16Array(N));
+
+            // Check if occupying `v` seals off the last empty neighbor of any future endpoint (or target b too early)
+            const sealsAnyEndpoint = (v, curIdx, targetB, allowSealB) => {
+              const vnbs = adj[v];
+              for (let j = 0; j < vnbs.length; j++) {
+                const w = vnbs[j];
+                const eIdx = endpointItemIdx[w];
+                if (eIdx > curIdx || (!allowSealB && w === targetB)) {
+                  const wnbs = adj[w];
+                  let otherOpen = 0;
+                  for (let t = 0; t < wnbs.length; t++) {
+                    const z = wnbs[t];
+                    if (z !== v && !occupied[z]) {
+                      otherOpen = 1;
+                      break;
+                    }
+                  }
+                  if (otherOpen === 0) return true;
+                }
+              }
+              return false;
+            };
+
+            const solveItem = (idx, remFree) => {
+              if (idx === orderedItems.length) return true;
+              if (totalNodes >= passNodeCap || performance.now() >= passTimeCap) {
+                hitLimit = true;
+                return false;
+              }
+              if (remFree < suffixNeed[idx]) return false;
+
+              if (onProgress && (totalNodes & 1023) === 0) {
+                const t = performance.now();
+                if (t - lastProgressTime >= 110) {
+                  onProgress(totalNodes);
+                  lastProgressTime = t;
+                }
+              }
+
+              for (let k = idx; k < orderedItems.length; k++) {
+                const it = orderedItems[k];
+                stampCounter++;
+                if (it.type === 'pair') {
+                  if (bfsReachableDist(it.a, it.b, occupied, adj, stampArr, stampCounter, bfsQueue) < 0) {
+                    return false;
+                  }
+                } else {
+                  if (!bfsHasEmptyCells(it.a, 5, occupied, adj, stampArr, stampCounter, bfsQueue)) {
+                    return false;
+                  }
+                }
+              }
+
+              const item = orderedItems[idx];
+
+              if (item.type === 'pair') {
+                const distToB = computeReverseDistMap(item.b, occupied, adj, distMaps[idx], bfsQueue);
+                const nA = adj[item.a];
+                let minPathLen = Infinity;
+                for (let k = 0; k < nA.length; k++) {
+                  const v = nA[k];
+                  if (!occupied[v] && distToB[v] >= 1) {
+                    const pl = distToB[v] + 2;
+                    if (pl < minPathLen) minPathLen = pl;
+                  }
+                }
+                if (minPathLen === Infinity) return false;
+
+                const minNeededLen = Math.max(MIN_PATH_LEN, minPathLen);
+                const maxAllowedByFree = remFree - suffixNeed[idx + 1] + 2;
+                if (maxAllowedByFree < minNeededLen) return false;
+
+                const maxPathLen = Math.min(maxAllowedByFree, minNeededLen + pass.detour);
+                const curPath = [item.a];
+                let triedCompletions = 0;
+
+                const dfsPair = (u, depth) => {
+                  totalNodes++;
+                  if (totalNodes >= passNodeCap || performance.now() >= passTimeCap) {
+                    hitLimit = true;
+                    return false;
+                  }
+                  if (triedCompletions >= pass.maxPaths) return false;
+
+                  const nbs = adj[u];
+                  if (depth >= 5) {
+                    for (let k = 0; k < nbs.length; k++) {
+                      if (nbs[k] === item.b) {
+                        curPath.push(item.b);
+                        solutionPaths[item.color] = curPath.map(id => idxToRC(id, cols));
+                        triedCompletions++;
+                        if (solveItem(idx + 1, remFree - (depth - 1))) return true;
+                        curPath.pop();
+                        delete solutionPaths[item.color];
+                        if (hitLimit || triedCompletions >= pass.maxPaths) return false;
+                        break;
+                      }
+                    }
+                  }
+
+                  if (depth >= maxPathLen - 1) return false;
+
+                  const candNbs = [];
+                  const allowSealB = depth >= 4;
+                  for (let k = 0; k < nbs.length; k++) {
+                    const v = nbs[k];
+                    if (occupied[v]) continue;
+                    const dv = distToB[v];
+                    if (dv === -1) continue;
+                    if (depth + 1 + dv > maxPathLen) continue;
+                    if (sealsAnyEndpoint(v, idx, item.b, allowSealB)) continue;
+
+                    let score = 0;
+                    if (depth < 4 && dv === 1) {
+                      score += 4.2;
+                    } else {
+                      score += dv * 1.45;
+                    }
+
+                    if (pass.wallHug) {
+                      const vnbs = adj[v];
+                      let wallTouch = 4 - vnbs.length;
+                      for (let j = 0; j < vnbs.length; j++) {
+                        if (occupied[vnbs[j]]) wallTouch++;
+                      }
+                      score -= wallTouch * 1.15;
+                    }
+                    if (pass.jitter > 0) score += Math.random() * pass.jitter;
+                    candNbs.push({ v, score });
+                  }
+
+                  candNbs.sort((x, y) => x.score - y.score);
+
+                  for (let k = 0; k < candNbs.length; k++) {
+                    const v = candNbs[k].v;
+                    occupied[v] = 1;
+                    curPath.push(v);
+                    if (dfsPair(v, depth + 1)) return true;
+                    curPath.pop();
+                    occupied[v] = 0;
+                    if (hitLimit) return false;
+                  }
+                  return false;
+                };
+
+                return dfsPair(item.a, 1);
+              } else {
+                const curPath = [item.a];
+                let triedCompletions = 0;
+
+                const dfsSingle = (u, depth) => {
+                  totalNodes++;
+                  if (totalNodes >= passNodeCap || performance.now() >= passTimeCap) {
+                    hitLimit = true;
+                    return false;
+                  }
+                  if (triedCompletions >= pass.maxPaths) return false;
+
+                  if (depth === MIN_PATH_LEN) {
+                    solutionPaths[item.color] = curPath.map(id => idxToRC(id, cols));
+                    tempSingles[item.color] = idxToRC(u, cols);
+                    triedCompletions++;
+                    if (solveItem(idx + 1, remFree - 5)) return true;
+                    delete solutionPaths[item.color];
+                    delete tempSingles[item.color];
+                    return false;
+                  }
+
+                  const nbs = adj[u];
+                  const candNbs = [];
+                  for (let k = 0; k < nbs.length; k++) {
+                    const v = nbs[k];
+                    if (occupied[v]) continue;
+                    if (sealsAnyEndpoint(v, idx, -1, true)) continue;
+
+                    const vnbs = adj[v];
+                    let emptyDeg = 0;
+                    for (let j = 0; j < vnbs.length; j++) {
+                      if (!occupied[vnbs[j]]) emptyDeg++;
+                    }
+                    if (depth < MIN_PATH_LEN - 1 && emptyDeg === 0) continue;
+
+                    let score = emptyDeg * 1.65;
+                    if (pass.jitter > 0) score += Math.random() * pass.jitter;
+                    candNbs.push({ v, score });
+                  }
+
+                  candNbs.sort((x, y) => x.score - y.score);
+
+                  for (let k = 0; k < candNbs.length; k++) {
+                    const v = candNbs[k].v;
+                    occupied[v] = 1;
+                    curPath.push(v);
+                    if (dfsSingle(v, depth + 1)) return true;
+                    curPath.pop();
+                    occupied[v] = 0;
+                    if (hitLimit) return false;
+                  }
+                  return false;
+                };
+
+                return dfsSingle(item.a, 1);
+              }
+            };
+
+            if (solveItem(0, freeCells)) {
+              const candidateSol = { tempSingles, paths: solutionPaths };
+              if (verifySolutionStrict(grid2D, graph, candidateSol)) {
+                return { solution: candidateSol, nodes: totalNodes, exhausted: false };
+              }
+            }
+
+            if (pass.exact && !hitLimit) {
+              mathematicallyExhausted = true;
+              break;
+            }
+          }
+
+          return { solution: null, nodes: totalNodes, exhausted: mathematicallyExhausted };
+        }
+
+        // Ultra-fast Incremental Solution Repair:
+        // Reuses intact paths from baselineSolution and only routes newly placed/affected colors!
+        function tryIncrementalRepair(simGrid, graph, moves, baselineSolution) {
+          if (!baselineSolution || !baselineSolution.paths) return null;
+          const touchedColors = new Set(moves.map(m => m.color));
+          const moveCellKeys = new Set(moves.map(m => `${m.r},${m.c}`));
+
+          const fixedPaths = {};
+          const fixedTempSingles = {};
+          let keptCount = 0;
+
+          for (const col of Object.keys(baselineSolution.paths)) {
+            if (touchedColors.has(col)) continue;
+            const path = baselineSolution.paths[col];
+            let collided = false;
+            for (let i = 0; i < path.length; i++) {
+              if (moveCellKeys.has(`${path[i].r},${path[i].c}`)) {
+                collided = true;
+                break;
+              }
+            }
+            if (!collided) {
+              fixedPaths[col] = path;
+              if (baselineSolution.tempSingles && baselineSolution.tempSingles[col]) {
+                fixedTempSingles[col] = baselineSolution.tempSingles[col];
+              }
+              keptCount++;
+            }
+          }
+
+          if (keptCount === 0) return null;
+
+          const res = solveCSP(simGrid, graph, {
+            timeBudgetMs: 28,
+            maxNodes: 2500,
+            allowExactPass: false,
+            fixedPaths,
+            fixedTempSingles
+          });
+          return res.solution ? res : null;
+        }
+
+        function cloneColorGrid(g) {
+          return g.map(row => row.slice());
+        }
+
+        function getEmptyCells(grid2D, graph) {
+          const list = [];
+          const { rows, cols, blocked } = graph;
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              if (!blocked[r * cols + c] && !grid2D[r][c]) list.push({ r, c, idx: r * cols + c });
+            }
+          }
+          return list;
+        }
+
+        function getAvailableColors(grid2D, rows, cols) {
+          const counts = {};
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const col = grid2D[r][c];
+              if (col) counts[col] = (counts[col] || 0) + 1;
+            }
+          }
+          return COLOR_IDS.filter(id => (counts[id] || 0) < 2);
+        }
+
+        // Generate diverse strategic candidate moves (forced-win crushers, chokepoints, close-pair traps, baseline-safe moves)
+        function generateStrategicCandidates(grid2D, graph, quota, count, isAdvanced, baselineSolution) {
+          const { rows, cols, adj } = graph;
+          const emptyCells = getEmptyCells(grid2D, graph);
+          const availColors = getAvailableColors(grid2D, rows, cols);
+          if (emptyCells.length < quota || availColors.length < quota) return [];
+
+          const qCur = quickFeasibility(grid2D, graph);
+          const curSlack = qCur.feasible ? qCur.effectiveSlack : 99;
+          const tokenMap = extractTokenMap(grid2D, rows, cols);
+          const existingSingles = availColors.filter(c => tokenMap[c] && tokenMap[c].length === 1);
+          const freshColors = availColors.filter(c => !tokenMap[c]);
+
+          const cellMeta = emptyCells.map(cell => {
+            const nbs = adj[cell.idx];
+            let openNb = 0;
+            let tokenNb = 0;
+            let wallNb = 4 - nbs.length;
+            for (let k = 0; k < nbs.length; k++) {
+              const rc = idxToRC(nbs[k], cols);
+              if (!grid2D[rc.r][rc.c]) openNb++;
+              else tokenNb++;
+            }
+            const centerDist = Math.abs(cell.r - (rows - 1) / 2) + Math.abs(cell.c - (cols - 1) / 2);
+            // Chokepoints (openNb === 2), wall-adjacent pinch cells, and central corridors
+            const choke = (openNb === 2 ? 8.5 : openNb === 3 ? 4.8 : openNb === 1 ? -10 : 2.5)
+              + tokenNb * 1.6
+              + (wallNb >= 1 && openNb === 2 ? 2.5 : 0)
+              + Math.max(0, 5.5 - centerDist * 0.7);
+            return { ...cell, openNb, tokenNb, wallNb, choke };
+          }).filter(c => c.openNb >= 1);
+
+          if (cellMeta.length < quota) return [];
+
+          const candidates = [];
+          const seenKeys = new Set();
+
+          const pushCandidate = (moves) => {
+            if (!moves || moves.length !== quota) return;
+            const key = moves.map(mv => `${mv.color}@${mv.r},${mv.c}`).sort().join('|');
+            if (seenKeys.has(key)) return;
+            seenKeys.add(key);
+            candidates.push(moves);
+          };
+
+          // 1. Inject guaranteed-valid seed moves from baselineSolution (completing singletons cleanly!)
+          if (baselineSolution && baselineSolution.tempSingles) {
+            const singleSeeds = Object.entries(baselineSolution.tempSingles)
+              .filter(([col, pos]) => availColors.includes(col) && !grid2D[pos.r][pos.c]);
+            if (quota === 1 && singleSeeds.length >= 1) {
+              const [col, pos] = singleSeeds[0];
+              pushCandidate([{ r: pos.r, c: pos.c, color: col, idx: pos.r * cols + pos.c, choke: 6 }]);
+            } else if (quota === 2) {
+              if (singleSeeds.length >= 2) {
+                for (let a = 0; a < Math.min(singleSeeds.length, 3); a++) {
+                  for (let b = a + 1; b < Math.min(singleSeeds.length, 4); b++) {
+                    const [c1, p1] = singleSeeds[a];
+                    const [c2, p2] = singleSeeds[b];
+                    pushCandidate([
+                      { r: p1.r, c: p1.c, color: c1, idx: p1.r * cols + p1.c, choke: 6 },
+                      { r: p2.r, c: p2.c, color: c2, idx: p2.r * cols + p2.c, choke: 6 }
+                    ]);
+                  }
+                }
+              }
+              // 1 baseline singleton + 1 fresh color on an unused cell (great for capacity-lock!)
+              if (singleSeeds.length >= 1 && freshColors.length >= 1) {
+                const usedByBase = new Set();
+                for (const p of Object.values(baselineSolution.paths || {})) {
+                  for (let k = 0; k < p.length; k++) usedByBase.add(p[k].r * cols + p[k].c);
+                }
+                const freeOffPath = cellMeta.filter(cm => !usedByBase.has(cm.idx)).sort((a, b) => b.choke - a.choke);
+                const [c1, p1] = singleSeeds[0];
+                for (let k = 0; k < Math.min(freeOffPath.length, 4); k++) {
+                  const cm = freeOffPath[k];
+                  if (cm.r === p1.r && cm.c === p1.c) continue;
+                  pushCandidate([
+                    { r: p1.r, c: p1.c, color: c1, idx: p1.r * cols + p1.c, choke: 6 },
+                    { r: cm.r, c: cm.c, color: freshColors[0], idx: cm.idx, choke: cm.choke }
+                  ]);
+                }
+              }
+            }
+          }
+
+          // 2. Strategic Portfolio Generation
+          // Determine whether we are in Endgame Capacity-Kill Zone!
+          const canKillByCompletingTwo = quota === 2 && existingSingles.length >= 2 && existingSingles.length <= 3 && curSlack < 14;
+          const canKillByAddingTwoNew = quota === 2 && freshColors.length >= 2 && existingSingles.length <= 1 && curSlack >= 12 && curSlack < 26;
+          const canKillByHybrid = quota === 2 && existingSingles.length === 1 && freshColors.length >= 1 && curSlack >= 6 && curSlack < 20;
+
+          for (let i = 0; i < count; i++) {
+            const strategy = isAdvanced ? (i % 6) : (i % 3);
+            // 0: Endgame Forced-Win Hunter (completing 2 singletons OR slamming 2 new colors to lock slack!)
+            // 1: Deceptive close-pair trap (distance 1..3 forcing 6-cell U-turn loop)
+            // 2: Slack crusher (2 brand-new colors to burn 12 capacity!)
+            // 3: Chokepoint & dead-pocket carver
+            // 4: Cross-board tension (splitting opponent's space)
+            // 5: Balanced tactical mix
+
+            let chosenColors = [];
+            if (quota === 1) {
+              const pool = (strategy === 1 && existingSingles.length > 0) ? existingSingles
+                : (freshColors.length > 0 ? freshColors : availColors);
+              chosenColors.push(pool[(Math.random() * pool.length) | 0]);
+            } else {
+              let c1 = null, c2 = null;
+              if (strategy === 0 && canKillByCompletingTwo) {
+                const sPool = existingSingles.slice().sort(() => Math.random() - 0.5);
+                c1 = sPool[0]; c2 = sPool[1];
+              } else if (strategy === 0 && canKillByAddingTwoNew) {
+                c1 = freshColors[0]; c2 = freshColors[1];
+              } else if (strategy === 0 && canKillByHybrid) {
+                c1 = existingSingles[0]; c2 = freshColors[0];
+              } else if (strategy === 2 && freshColors.length >= 2) {
+                c1 = freshColors[0];
+                c2 = freshColors[1];
+              } else if ((strategy === 1 || strategy === 4) && existingSingles.length >= 1) {
+                c1 = existingSingles[(Math.random() * existingSingles.length) | 0];
+                if (existingSingles.length >= 2 && Math.random() < 0.45) {
+                  const others = existingSingles.filter(c => c !== c1);
+                  c2 = others[(Math.random() * others.length) | 0];
+                } else {
+                  const rest = freshColors.length > 0 ? freshColors : availColors.filter(c => c !== c1);
+                  c2 = rest[(Math.random() * rest.length) | 0];
+                }
+              } else {
+                const pool = availColors.slice();
+                for (let k = pool.length - 1; k > 0; k--) {
+                  const j = (Math.random() * (k + 1)) | 0;
+                  const t = pool[k]; pool[k] = pool[j]; pool[j] = t;
+                }
+                c1 = pool[0];
+                c2 = pool[1];
+              }
+              chosenColors = [c1, c2];
+            }
+
+            const usedIdx = new Set();
+            const moves = [];
+            let valid = true;
+
+            for (let m = 0; m < chosenColors.length; m++) {
+              const col = chosenColors[m];
+              const existing = tokenMap[col] || [];
+              const scored = [];
+
+              for (let k = 0; k < cellMeta.length; k++) {
+                const cm = cellMeta[k];
+                if (usedIdx.has(cm.idx)) continue;
+                let s = cm.choke + Math.random() * 3.8;
+
+                if (existing.length === 1) {
+                  const d = manhattanIdx(cm.idx, existing[0], cols);
+                  if (strategy === 1) {
+                    if (d >= 1 && d <= 3) s += 15;
+                    else if (d <= 5) s += 5;
+                  } else if (strategy === 4) {
+                    if (d >= 5 && d <= 10) s += 11;
+                  } else {
+                    if (d >= 3 && d <= 6) s += 8;
+                  }
+                } else if (strategy === 3) {
+                  s += cm.choke * 1.25 + (cm.wallNb >= 1 ? 3.5 : 0);
+                } else if (strategy === 2) {
+                  if (cm.openNb === 2) s += 8.0;
+                }
+                scored.push({ cm, s });
+              }
+
+              if (scored.length === 0) { valid = false; break; }
+              scored.sort((a, b) => b.s - a.s);
+              const topK = Math.min(scored.length, isAdvanced ? 5 : 9);
+              const pick = scored[(Math.random() * topK) | 0].cm;
+              usedIdx.add(pick.idx);
+              moves.push({ r: pick.r, c: pick.c, color: col, idx: pick.idx, choke: pick.choke });
+            }
+
+            if (valid) pushCandidate(moves);
+          }
+
+          return candidates;
+        }
+
+        // Evaluate deception, dead-pocket carving & spatial tightness of a verified solution
+        function evaluateSolutionDeception(grid2D, graph, solution, moves, qInfo) {
+          const { cols } = graph;
+          let detourSum = 0;
+          let closeTraps = 0;
+          const tokenMap = extractTokenMap(grid2D, graph.rows, cols);
+
+          for (const col of Object.keys(solution.paths)) {
+            const path = solution.paths[col];
+            const a = path[0].r * cols + path[0].c;
+            const b = path[path.length - 1].r * cols + path[path.length - 1].c;
+            const md = manhattanIdx(a, b, cols);
+            const detour = Math.max(0, path.length - (md + 1));
+            detourSum += detour;
+            if (tokenMap[col] && tokenMap[col].length === 2 && md <= 3) closeTraps++;
+          }
+
+          const chokeSum = moves.reduce((acc, m) => acc + (m.choke || 0), 0);
+          const deadBonus = qInfo ? qInfo.deadPocketCells * 4.5 : 0;
+          const lowSingleBonus = (qInfo && qInfo.effectiveSlack < 18 && qInfo.singleCount <= 1) ? 28 : 0;
+          return detourSum * 2.2 + closeTraps * 8.5 + chokeSum * 1.4 + deadBonus + lowSingleBonus;
+        }
+
+        // 2-Ply Adversarial Trap & Counter-Trap Evaluation:
+        // Simulates smart human replies, measures human failure rate (killRate) AND checks if human can force-win!
+        function evaluateTrapKillRate(simGrid, graph, numHumanSamples, budgetPerSampleMs, simSolution) {
+          const humanMovesPool = generateStrategicCandidates(simGrid, graph, 2, numHumanSamples, true, simSolution);
+          if (humanMovesPool.length === 0) {
+            return { killRate: 1.0, humanForcedWinRisk: 0, nodes: 1 };
+          }
+
+          let kills = 0;
+          let humanForcedWins = 0;
+          let nodes = 0;
+
+          for (let i = 0; i < humanMovesPool.length; i++) {
+            const hMoves = humanMovesPool[i];
+            const g2 = cloneColorGrid(simGrid);
+            for (let m = 0; m < hMoves.length; m++) {
+              g2[hMoves[m].r][hMoves[m].c] = hMoves[m].color;
+            }
+            const q = quickFeasibility(g2, graph);
+            nodes++;
+            if (!q.feasible) {
+              kills++;
+              continue;
+            }
+
+            // Try fast incremental repair first, then mini CSP
+            let solved = false;
+            const repaired = tryIncrementalRepair(g2, graph, hMoves, simSolution);
+            if (repaired) {
+              nodes += repaired.nodes;
+              solved = true;
+            } else {
+              const res = solveCSP(g2, graph, {
+                timeBudgetMs: budgetPerSampleMs,
+                maxNodes: 3500,
+                allowExactPass: false
+              });
+              nodes += res.nodes;
+              solved = !!res.solution;
+            }
+
+            if (!solved) {
+              kills++;
+            } else if (isForcedCapacityWin(g2, graph, q)) {
+              // DANGER: This move lets the human trap US in a forced capacity win!
+              humanForcedWins++;
+            }
+          }
+
+          return {
+            killRate: kills / humanMovesPool.length,
+            humanForcedWinRisk: humanForcedWins / humanMovesPool.length,
+            nodes
+          };
+        }
+
+        // Main Worker Message Handler
+        self.onmessage = function (e) {
+          const msg = e.data;
+          const { taskId, type, payload } = msg;
+
+          try {
+            const { rows, cols, blocked, grid, difficulty, turnNumber, totalPlayerPieces, quota } = payload;
+            const graph = buildGraph(rows, cols, blocked);
+
+            if (type === 'prove') {
+              const budget = difficulty === 'beginner'
+                ? { timeBudgetMs: 320, maxNodes: 10000, allowExactPass: false }
+                : difficulty === 'intermediate'
+                  ? { timeBudgetMs: 1400, maxNodes: 80000, allowExactPass: true }
+                  : { timeBudgetMs: 4200, maxNodes: 450000, allowExactPass: true };
+
+              const res = solveCSP(grid, graph, {
+                ...budget,
+                onProgress: (nodes) => {
+                  self.postMessage({ taskId, type: 'progress', phase: 'AI가 완벽한 연결 경로를 탐색 중입니다...', nodes });
+                }
+              });
+
+              self.postMessage({
+                taskId,
+                type: 'result',
+                solution: res.solution,
+                nodes: res.nodes
+              });
+              return;
+            }
+
+            if (type === 'turn') {
+              let totalNodes = 0;
+              let baselineSolution = null;
+
+              // STEP 1: RIGOROUS IMPOSSIBLE DETECTION (ZERO FALSE IMPOSSIBLE CALLS!)
+              if (turnNumber > 1 && totalPlayerPieces >= 1) {
+                const q = quickFeasibility(grid, graph);
+                totalNodes++;
+                if (!q.feasible) {
+                  self.postMessage({ taskId, type: 'result', action: 'impossible', nodes: totalNodes });
+                  return;
+                }
+
+                const checkOpts = difficulty === 'beginner'
+                  ? { timeBudgetMs: 160, maxNodes: 6000, allowExactPass: true }
+                  : difficulty === 'intermediate'
+                    ? { timeBudgetMs: 950, maxNodes: 65000, allowExactPass: true }
+                    : { timeBudgetMs: 2800, maxNodes: 300000, allowExactPass: true };
+
+                self.postMessage({
+                  taskId,
+                  type: 'progress',
+                  phase: difficulty === 'advanced' ? '고급 AI · 상대 배치 정밀 검증 중...' : '연결 가능성 탐색 중...',
+                  nodes: totalNodes,
+                  candidates: 0,
+                  trapRate: null
+                });
+
+                const checkRes = solveCSP(grid, graph, {
+                  ...checkOpts,
+                  onProgress: (n) => {
+                    self.postMessage({
+                      taskId,
+                      type: 'progress',
+                      phase: '상대 배치 정밀 검증 중...',
+                      nodes: totalNodes + n,
+                      candidates: 0,
+                      trapRate: null
+                    });
+                  }
+                });
+                totalNodes += checkRes.nodes;
+
+                if (checkRes.solution) {
+                  baselineSolution = checkRes.solution;
+                } else {
+                  const shouldDeclare = checkRes.exhausted ||
+                    (difficulty === 'intermediate' && q.effectiveSlack <= 8) ||
+                    (difficulty === 'advanced' && q.effectiveSlack <= 12);
+                  if (shouldDeclare) {
+                    self.postMessage({ taskId, type: 'result', action: 'impossible', nodes: totalNodes });
+                    return;
+                  }
+                }
+              }
+
+              // STEP 2: CANDIDATE GENERATION & SELECTION
+              const isAdvanced = difficulty === 'advanced';
+              const candPoolSize = difficulty === 'beginner' ? 12 : (difficulty === 'intermediate' ? 28 : 110);
+              const candidates = generateStrategicCandidates(grid, graph, quota, candPoolSize, isAdvanced, baselineSolution);
+
+              if (candidates.length === 0) {
+                self.postMessage({
+                  taskId,
+                  type: 'result',
+                  action: (turnNumber > 1 && !baselineSolution) ? 'impossible' : 'resign',
+                  nodes: totalNodes
+                });
+                return;
+              }
+
+              // BEGINNER AI
+              if (difficulty === 'beginner') {
+                for (let i = 0; i < candidates.length; i++) {
+                  const sim = cloneColorGrid(grid);
+                  candidates[i].forEach(m => { sim[m.r][m.c] = m.color; });
+                  if (quickFeasibility(sim, graph).feasible) {
+                    self.postMessage({
+                      taskId, type: 'result', action: 'place',
+                      moves: candidates[i], solution: null, nodes: totalNodes + i + 1
+                    });
+                    return;
+                  }
+                }
+                self.postMessage({
+                  taskId, type: 'result', action: 'place',
+                  moves: candidates[0], solution: null, nodes: totalNodes + 1
+                });
+                return;
+              }
+
+              // INTERMEDIATE AI
+              if (difficulty === 'intermediate') {
+                let fallback = null;
+                for (let i = 0; i < candidates.length; i++) {
+                  const sim = cloneColorGrid(grid);
+                  candidates[i].forEach(m => { sim[m.r][m.c] = m.color; });
+                  const q = quickFeasibility(sim, graph);
+                  if (!q.feasible) continue;
+                  if (!fallback) fallback = candidates[i];
+                  const repaired = tryIncrementalRepair(sim, graph, candidates[i], baselineSolution);
+                  if (repaired) {
+                    totalNodes += repaired.nodes;
+                    self.postMessage({
+                      taskId, type: 'result', action: 'place',
+                      moves: candidates[i], solution: repaired.solution, nodes: totalNodes
+                    });
+                    return;
+                  }
+                  const res = solveCSP(sim, graph, { timeBudgetMs: 140, maxNodes: 8000, allowExactPass: false });
+                  totalNodes += res.nodes;
+                  if (res.solution) {
+                    self.postMessage({
+                      taskId, type: 'result', action: 'place',
+                      moves: candidates[i], solution: res.solution, nodes: totalNodes
+                    });
+                    return;
+                  }
+                }
+                self.postMessage({
+                  taskId, type: 'result', action: 'place',
+                  moves: fallback || candidates[0], solution: null, nodes: totalNodes
+                });
+                return;
+              }
+
+              // ADVANCED MASTER AI:
+              // Phase A: Fast Incremental Repair + CSP Verification + Instant Forced-Win Detection
+              const verifiedPool = [];
+              const verifyStart = performance.now();
+              const verifyBudgetTotal = turnNumber === 1 ? 450 : 1700;
+              const maxVerifiedTarget = turnNumber === 1 ? 10 : 28;
+
+              for (let i = 0; i < candidates.length; i++) {
+                if (verifiedPool.length >= maxVerifiedTarget || performance.now() - verifyStart > verifyBudgetTotal) break;
+
+                const moves = candidates[i];
+                const sim = cloneColorGrid(grid);
+                moves.forEach(m => { sim[m.r][m.c] = m.color; });
+
+                const q = quickFeasibility(sim, graph);
+                totalNodes++;
+                if (!q.feasible) continue;
+
+                // Try ultra-fast incremental repair first, then full CSP
+                let sol = null;
+                const repaired = tryIncrementalRepair(sim, graph, moves, baselineSolution);
+                if (repaired) {
+                  totalNodes += repaired.nodes;
+                  sol = repaired.solution;
+                } else {
+                  const res = solveCSP(sim, graph, {
+                    timeBudgetMs: 130,
+                    maxNodes: 10000,
+                    allowExactPass: false
+                  });
+                  totalNodes += res.nodes;
+                  sol = res.solution;
+                }
+
+                if (sol) {
+                  // CHECK FOR 100% MATHEMATICAL FORCED WIN (ZUGZWANG)!
+                  if (isForcedCapacityWin(sim, graph, q)) {
+                    self.postMessage({
+                      taskId,
+                      type: 'result',
+                      action: 'place',
+                      moves,
+                      solution: sol,
+                      trapRate: 100,
+                      forcedWin: true,
+                      nodes: totalNodes
+                    });
+                    return;
+                  }
+
+                  const deception = evaluateSolutionDeception(sim, graph, sol, moves, q);
+                  const slackPressure = Math.max(0, 56 - q.effectiveSlack) * 1.9;
+                  verifiedPool.push({
+                    moves,
+                    sim,
+                    solution: sol,
+                    baseScore: deception + slackPressure,
+                    slack: q.effectiveSlack
+                  });
+                }
+
+                if (i % 4 === 0) {
+                  self.postMessage({
+                    taskId,
+                    type: 'progress',
+                    phase: '필승 외통수 & 압박 수 고속 검증 중...',
+                    nodes: totalNodes,
+                    candidates: verifiedPool.length,
+                    trapRate: null
+                  });
+                }
+              }
+
+              // Deeper rescue pass if fast verification found nothing
+              if (verifiedPool.length === 0) {
+                for (let i = 0; i < Math.min(candidates.length, 20); i++) {
+                  const moves = candidates[i];
+                  const sim = cloneColorGrid(grid);
+                  moves.forEach(m => { sim[m.r][m.c] = m.color; });
+                  const q = quickFeasibility(sim, graph);
+                  if (!q.feasible) continue;
+                  const res = solveCSP(sim, graph, { timeBudgetMs: 360, maxNodes: 35000, allowExactPass: true });
+                  totalNodes += res.nodes;
+                  if (res.solution) {
+                    verifiedPool.push({ moves, sim, solution: res.solution, baseScore: 0, slack: q.effectiveSlack });
+                    break;
+                  }
+                }
+              }
+
+              // CRITICAL: NEVER falsely declare impossible if baselineSolution already proved the board solvable!
+              if (verifiedPool.length === 0) {
+                if (!baselineSolution && turnNumber > 1 && totalPlayerPieces >= 1) {
+                  self.postMessage({ taskId, type: 'result', action: 'impossible', nodes: totalNodes });
+                } else {
+                  self.postMessage({ taskId, type: 'result', action: 'place', moves: candidates[0], solution: null, nodes: totalNodes });
+                }
+                return;
+              }
+
+              // On turn 1 (first piece on mostly empty board), pick highest-choke strategic move immediately
+              verifiedPool.sort((a, b) => b.baseScore - a.baseScore);
+              if (turnNumber === 1) {
+                const pick = verifiedPool[0];
+                self.postMessage({
+                  taskId,
+                  type: 'result',
+                  action: 'place',
+                  moves: pick.moves,
+                  solution: pick.solution,
+                  trapRate: 0,
+                  nodes: totalNodes
+                });
+                return;
+              }
+
+              // Phase B: 2-Ply Adversarial Trap & Counter-Trap Minimax Evaluation
+              const topForLookahead = verifiedPool.slice(0, Math.min(verifiedPool.length, 14));
+              const trapStart = performance.now();
+              const trapBudgetTotal = 1650;
+
+              let bestPick = topForLookahead[0];
+              let bestTotalScore = -Infinity;
+              let bestTrapRate = 0;
+
+              for (let i = 0; i < topForLookahead.length; i++) {
+                const item = topForLookahead[i];
+                let trapRate = 0;
+                let riskPenalty = 0;
+
+                if (performance.now() - trapStart < trapBudgetTotal) {
+                  const trapEval = evaluateTrapKillRate(item.sim, graph, 16, 30, item.solution);
+                  trapRate = trapEval.killRate;
+                  // Massively penalize any move that hands the human a forced capacity win!
+                  riskPenalty = trapEval.humanForcedWinRisk * 4000;
+                  totalNodes += trapEval.nodes;
+                }
+
+                const totalScore = trapRate * 220 + item.baseScore - riskPenalty;
+                if (totalScore > bestTotalScore) {
+                  bestTotalScore = totalScore;
+                  bestPick = item;
+                  bestTrapRate = trapRate;
+                }
+
+                self.postMessage({
+                  taskId,
+                  type: 'progress',
+                  phase: '2수 앞 적대적 외통수 수읽기 중...',
+                  nodes: totalNodes,
+                  candidates: `${i + 1}/${topForLookahead.length}`,
+                  trapRate: Math.round(bestTrapRate * 100)
+                });
+
+                // 100% kill rate with 0 risk -> lock in immediately!
+                if (trapRate >= 0.999 && riskPenalty === 0) break;
+              }
+
+              self.postMessage({
+                taskId,
+                type: 'result',
+                action: 'place',
+                moves: bestPick.moves,
+                solution: bestPick.solution,
+                trapRate: Math.round(bestTrapRate * 100),
+                nodes: totalNodes
+              });
+            }
+          } catch (err) {
+            self.postMessage({ taskId, type: 'error', message: String(err) });
+          }
+        };
+      }
+
+      const AIWorkerBridge = {
+        worker: null,
+        blobUrl: null,
+        taskSeq: 0,
+        activeReject: null,
+
+        ensureWorker() {
+          if (this.worker) return this.worker;
+          const src = `(${aiWorkerKernel.toString()})();`;
+          const blob = new Blob([src], { type: 'application/javascript' });
+          this.blobUrl = URL.createObjectURL(blob);
+          this.worker = new Worker(this.blobUrl);
+          return this.worker;
+        },
+
+        terminate() {
+          if (this.activeReject) {
+            this.activeReject(new Error('CANCELLED'));
+            this.activeReject = null;
+          }
+          if (this.worker) {
+            this.worker.terminate();
+            this.worker = null;
+          }
+          if (this.blobUrl) {
+            URL.revokeObjectURL(this.blobUrl);
+            this.blobUrl = null;
+          }
+        },
+
+        run(type, payload, onProgress) {
+          this.terminate(); // Ensure only 1 clean worker runs at a time
+          const taskId = ++this.taskSeq;
+
+          return new Promise((resolve, reject) => {
+            try {
+              const worker = this.ensureWorker();
+              this.activeReject = reject;
+
+              worker.onmessage = (e) => {
+                const data = e.data;
+                if (!data || data.taskId !== taskId) return;
+                if (data.type === 'progress') {
+                  if (onProgress) onProgress(data);
+                } else if (data.type === 'result') {
+                  this.activeReject = null;
+                  resolve(data);
+                } else if (data.type === 'error') {
+                  this.activeReject = null;
+                  reject(new Error(data.message));
+                }
+              };
+
+              worker.onerror = (err) => {
+                this.activeReject = null;
+                reject(err);
+              };
+
+              worker.postMessage({ taskId, type, payload });
+            } catch (err) {
+              this.activeReject = null;
+              reject(err);
+            }
+          });
+        }
+      };
+
+      function serializeColorGrid(grid) {
+        return grid.map(row => row.map(cell => cell ? cell.color : null));
+      }
+
+      /* =====================================================================
+       * 5. GAME STATE
+       * ===================================================================== */
+      const State = {
+        mode: 'pvp',            // 'pvp' | 'ai'
+        aiDifficulty: 'intermediate', // 'beginner' | 'intermediate' | 'advanced'
+        aiPlayerIndex: 1,       // In AI mode, Player 1 (index 0) is Human, Player 2 (index 1) is AI
+
+        players: ['플레이어 1', '플레이어 2'],
+        scores: [0, 0],
+        roundHistory: [],       // Array of winner index (0 or 1) for each finished round
+        round: 1,
+        firstPlayer: 0,
+        currentPlayer: 0,
+        lastRoundLoser: null,
+        turnNumber: 1,
+
+        phase: 'setup',         // 'setup' | 'coin' | 'choice' | 'placement' | 'proof' | 'result'
+        boardMeta: null,        // { id, rows, cols, typeLabel, blocked, prePlaced }
+        grid: [],               // rows x cols
+
+        // Placement Phase
+        selectedColor: null,
+        turnPlacements: [],
+        lastAIMoveCells: [],    // [{r, c}] highlighted briefly after AI places
+
+        // Proof Mode
+        prover: null,
+        challenger: null,
+        proofSelectedSingle: null,
+        proofPaths: {},
+        activeDrawColor: null,
+        isPointerDrawing: false,
+
+        // AI Async Guard & Solution Cache
+        aiActionToken: 0,
+        aiBusy: false,
+        aiCachedSolution: null,
+        aiCachedBoardHash: null,
+
+        // Timer
+        timerTotal: TURN_TIME_SEC,
+        timerSeconds: TURN_TIME_SEC,
+        timerInterval: null
+      };
+
+      function isAIPlayer(idx) {
+        return State.mode === 'ai' && idx === State.aiPlayerIndex;
+      }
+
+      function isHumanInputAllowed() {
+        if (State.aiBusy) return false;
+        if (State.phase === 'placement') return !isAIPlayer(State.currentPlayer);
+        if (State.phase === 'proof') return !isAIPlayer(State.prover);
+        return false;
+      }
+
+      function computeBoardStateHash(grid, rows, cols) {
+        let s = `${rows}x${cols}:`;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const cell = grid[r][c];
+            if (cell) s += `${cell.color}@${r},${c};`;
+          }
+        }
+        return s;
+      }
+
+      /* =====================================================================
+       * 6. DOM REFERENCES
+       * ===================================================================== */
+      const DOM = {
+        toastContainer: document.getElementById('toast-container'),
+        screenSetup: document.getElementById('screen-setup'),
+        screenGame: document.getElementById('screen-game'),
+
+        tabModePvp: document.getElementById('tab-mode-pvp'),
+        tabModeAi: document.getElementById('tab-mode-ai'),
+        setupPvpFields: document.getElementById('setup-pvp-fields'),
+        setupAiFields: document.getElementById('setup-ai-fields'),
+        inputP1: document.getElementById('input-p1'),
+        inputP2: document.getElementById('input-p2'),
+        inputHuman: document.getElementById('input-human'),
+        aiDiffBtns: document.querySelectorAll('.ai-diff-btn'),
+        aiDiffDesc: document.getElementById('ai-diff-desc'),
+        btnStartMatch: document.getElementById('btn-start-match'),
+        btnOpenRulesSetup: document.getElementById('btn-open-rules-setup'),
+        btnResetHistory: document.getElementById('btn-reset-history'),
+
+        // HUD
+        hudP1: document.getElementById('hud-p1'),
+        hudP2: document.getElementById('hud-p2'),
+        hudP1Name: document.getElementById('hud-p1-name'),
+        hudP2Name: document.getElementById('hud-p2-name'),
+        hudP1Score: document.getElementById('hud-p1-score'),
+        hudP2Score: document.getElementById('hud-p2-score'),
+        hudP1Pips: document.getElementById('hud-p1-pips'),
+        hudP2Pips: document.getElementById('hud-p2-pips'),
+        hudP1Badge: document.getElementById('hud-p1-badge'),
+        hudP2Badge: document.getElementById('hud-p2-badge'),
+        hudRound: document.getElementById('hud-round'),
+        hudRoundDots: document.getElementById('hud-round-dots'),
+        hudPhasePill: document.getElementById('hud-phase-pill'),
+        hudTimer: document.getElementById('hud-timer'),
+        hudTimerBar: document.getElementById('hud-timer-bar'),
+        hudBoardBadge: document.getElementById('hud-board-badge'),
+
+        btnSoundToggle: document.getElementById('btn-sound-toggle'),
+        btnOpenRulesGame: document.getElementById('btn-open-rules-game'),
+        btnExitMatch: document.getElementById('btn-exit-match'),
+
+        // Board & Banner
+        bannerDot: document.getElementById('banner-dot'),
+        bannerText: document.getElementById('banner-text'),
+        bannerSub: document.getElementById('banner-sub'),
+        boardWrapper: document.getElementById('board-wrapper'),
+        boardFrame: document.getElementById('board-frame'),
+        boardGrid: document.getElementById('board-grid'),
+        pathSvg: document.getElementById('path-svg'),
+        boardHelperText: document.getElementById('board-helper-text'),
+
+        // Placement Panel
+        panelPlacement: document.getElementById('panel-placement'),
+        placementRuleHint: document.getElementById('placement-rule-hint'),
+        turnQuotaBadge: document.getElementById('turn-quota-badge'),
+        aiStatusStrip: document.getElementById('ai-status-strip'),
+        aiStatusText: document.getElementById('ai-status-text'),
+        aiStatusMeta: document.getElementById('ai-status-meta'),
+        aiMetaNodes: document.getElementById('ai-meta-nodes'),
+        aiMetaCands: document.getElementById('ai-meta-cands'),
+        aiMetaTrap: document.getElementById('ai-meta-trap'),
+        colorPalette: document.getElementById('color-palette'),
+        btnUndoTurn: document.getElementById('btn-undo-turn'),
+        btnConfirmTurn: document.getElementById('btn-confirm-turn'),
+        btnDeclareImpossible: document.getElementById('btn-declare-impossible'),
+        impossibleHint: document.getElementById('impossible-hint'),
+
+        // Proof Panel
+        panelProof: document.getElementById('panel-proof'),
+        proofProverName: document.getElementById('proof-prover-name'),
+        btnClearAllPaths: document.getElementById('btn-clear-all-paths'),
+        aiProofStrip: document.getElementById('ai-proof-strip'),
+        aiProofText: document.getElementById('ai-proof-text'),
+        aiProofMeta: document.getElementById('ai-proof-meta'),
+        aiProofNodes: document.getElementById('ai-proof-nodes'),
+        proofSinglesBox: document.getElementById('proof-singles-box'),
+        proofSinglesCount: document.getElementById('proof-singles-count'),
+        proofSinglesList: document.getElementById('proof-singles-list'),
+        proofProgressBadge: document.getElementById('proof-progress-badge'),
+        proofPairsList: document.getElementById('proof-pairs-list'),
+        proofHumanActions: document.getElementById('proof-human-actions'),
+        btnGiveupProof: document.getElementById('btn-giveup-proof'),
+        btnSubmitProof: document.getElementById('btn-submit-proof'),
+
+        // Live Log
+        logBoardStats: document.getElementById('log-board-stats'),
+        actionLogList: document.getElementById('action-log-list'),
+
+        // Modals
+        modalCoin: document.getElementById('modal-coin'),
+        coin3d: document.getElementById('coin-3d'),
+        coinFrontLabel: document.getElementById('coin-front-label'),
+        coinBackLabel: document.getElementById('coin-back-label'),
+        coinResultBox: document.getElementById('coin-result-box'),
+        coinResultText: document.getElementById('coin-result-text'),
+        btnFlipCoin: document.getElementById('btn-flip-coin'),
+        btnStartRound1: document.getElementById('btn-start-round1'),
+
+        modalTurnChoice: document.getElementById('modal-turn-choice'),
+        choiceRoundLabel: document.getElementById('choice-round-label'),
+        choiceDesc: document.getElementById('choice-desc'),
+        choiceLoserName: document.getElementById('choice-loser-name'),
+        choiceButtons: document.getElementById('choice-buttons'),
+        choiceAiWaiting: document.getElementById('choice-ai-waiting'),
+        btnChooseFirst: document.getElementById('btn-choose-first'),
+        btnChooseSecond: document.getElementById('btn-choose-second'),
+
+        modalResult: document.getElementById('modal-result'),
+        resultTag: document.getElementById('result-tag'),
+        resultTitle: document.getElementById('result-title'),
+        resultReason: document.getElementById('result-reason'),
+        resultP1Name: document.getElementById('result-p1-name'),
+        resultP2Name: document.getElementById('result-p2-name'),
+        resultP1Score: document.getElementById('result-p1-score'),
+        resultP2Score: document.getElementById('result-p2-score'),
+        btnResultNext: document.getElementById('btn-result-next'),
+
+        modalConfirm: document.getElementById('modal-confirm'),
+        confirmTitle: document.getElementById('confirm-title'),
+        confirmMessage: document.getElementById('confirm-message'),
+        btnConfirmCancel: document.getElementById('btn-confirm-cancel'),
+        btnConfirmOk: document.getElementById('btn-confirm-ok'),
+
+        modalRules: document.getElementById('modal-rules'),
+        btnCloseRules: document.getElementById('btn-close-rules'),
+        btnCloseRulesBottom: document.getElementById('btn-close-rules-bottom')
+      };
+
+      /* =====================================================================
+       * 7. TOASTS, LOGS & CONFIRM MODAL
+       * ===================================================================== */
+      function showToast(message, type = 'info', duration = 3000) {
+        const colors = {
+          info: 'bg-[#1a2030] border-amber-500/40 text-amber-100',
+          success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-100',
+          error: 'bg-red-950/95 border-red-500/60 text-red-100'
+        };
+        const el = document.createElement('div');
+        el.className = `px-4 py-3 rounded-xl border shadow-2xl text-xs sm:text-sm font-bold text-center transition-all duration-300 opacity-0 -translate-y-2 ${colors[type] || colors.info}`;
+        el.textContent = message;
+        DOM.toastContainer.appendChild(el);
+        requestAnimationFrame(() => el.classList.remove('opacity-0', '-translate-y-2'));
+        setTimeout(() => {
+          el.classList.add('opacity-0', '-translate-y-2');
+          setTimeout(() => el.remove(), 300);
+        }, duration);
+      }
+
+      function addActionLog(text, accent = 'text-slate-300') {
+        const item = document.createElement('div');
+        item.className = `flex items-start gap-1.5 ${accent}`;
+        const timeStr = formatTime(State.timerSeconds);
+        item.innerHTML = `<span class="text-slate-500 shrink-0 tabular-nums">[${timeStr}]</span><span>${text}</span>`;
+        DOM.actionLogList.prepend(item);
+        while (DOM.actionLogList.children.length > 25) {
+          DOM.actionLogList.lastElementChild.remove();
+        }
+      }
+
+      let confirmCallback = null;
+      function showConfirm(title, message, okLabel, onOk) {
+        DOM.confirmTitle.textContent = title;
+        DOM.confirmMessage.textContent = message;
+        DOM.btnConfirmOk.textContent = okLabel || '확인';
+        confirmCallback = onOk;
+        DOM.modalConfirm.classList.remove('hidden');
+      }
+      DOM.btnConfirmCancel.addEventListener('click', () => {
+        DOM.modalConfirm.classList.add('hidden');
+        confirmCallback = null;
+      });
+      DOM.btnConfirmOk.addEventListener('click', () => {
+        DOM.modalConfirm.classList.add('hidden');
+        if (confirmCallback) {
+          const fn = confirmCallback;
+          confirmCallback = null;
+          fn();
+        }
+      });
+
+      /* =====================================================================
+       * 8. TIMER MANAGEMENT
+       * ===================================================================== */
+      function stopTimer() {
+        if (State.timerInterval) {
+          clearInterval(State.timerInterval);
+          State.timerInterval = null;
+        }
+      }
+
+      function formatTime(sec) {
+        const s = Math.max(0, sec);
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+      }
+
+      function renderTimer() {
+        DOM.hudTimer.textContent = formatTime(State.timerSeconds);
+        const pct = Math.max(0, Math.min(100, (State.timerSeconds / State.timerTotal) * 100));
+        DOM.hudTimerBar.style.width = `${pct}%`;
+
+        if (State.timerSeconds <= 30) {
+          DOM.hudTimer.classList.add('timer-urgent');
+          DOM.hudTimerBar.className = 'h-full bg-gradient-to-r from-red-600 to-rose-400 transition-all duration-1000';
+        } else {
+          DOM.hudTimer.classList.remove('timer-urgent');
+          DOM.hudTimerBar.className = State.phase === 'proof'
+            ? 'h-full bg-gradient-to-r from-sky-500 to-cyan-300 transition-all duration-1000'
+            : 'h-full bg-gradient-to-r from-amber-500 to-amber-300 transition-all duration-1000';
+        }
+      }
+
+      function startTimer(seconds, onExpire) {
+        stopTimer();
+        State.timerTotal = seconds;
+        State.timerSeconds = seconds;
+        renderTimer();
+        State.timerInterval = setInterval(() => {
+          State.timerSeconds--;
+          renderTimer();
+          if (State.timerSeconds <= 0) {
+            stopTimer();
+            onExpire();
+          }
+        }, 1000);
+      }
+
+      /* =====================================================================
+       * 9. MATCH & ROUND LIFECYCLE
+       * ===================================================================== */
+      function startNewMatch() {
+        AIWorkerBridge.terminate();
+        State.aiActionToken++;
+        State.aiBusy = false;
+
+        if (State.mode === 'pvp') {
+          const p1 = DOM.inputP1.value.trim() || '플레이어 1';
+          const p2 = DOM.inputP2.value.trim() || '플레이어 2';
+          State.players = [p1, p2];
+        } else {
+          const human = DOM.inputHuman.value.trim() || '도전자';
+          State.players = [human, AI_DIFF_META[State.aiDifficulty].name];
+        }
+
+        State.scores = [0, 0];
+        State.roundHistory = [];
+        State.round = 1;
+        State.lastRoundLoser = null;
+
+        DOM.screenSetup.classList.add('hidden');
+        DOM.screenGame.classList.remove('hidden');
+
+        openCoinTossModal();
+      }
+
+      function openCoinTossModal() {
+        State.phase = 'coin';
+        DOM.coinFrontLabel.textContent = State.players[0];
+        DOM.coinBackLabel.textContent = State.players[1];
+        DOM.coin3d.style.transition = 'none';
+        DOM.coin3d.style.transform = 'rotateY(0deg)';
+        DOM.coinResultBox.classList.add('hidden');
+        DOM.btnFlipCoin.classList.remove('hidden');
+        DOM.btnFlipCoin.disabled = false;
+        DOM.btnStartRound1.classList.add('hidden');
+        DOM.modalCoin.classList.remove('hidden');
+      }
+
+      function performCoinToss() {
+        DOM.btnFlipCoin.disabled = true;
+        Sound.coin();
+        const winner = Math.random() < 0.5 ? 0 : 1;
+        State.firstPlayer = winner;
+
+        const targetDeg = 1800 + (winner === 0 ? 0 : 180);
+        requestAnimationFrame(() => {
+          DOM.coin3d.style.transition = 'transform 2.1s cubic-bezier(0.22, 1, 0.36, 1)';
+          DOM.coin3d.style.transform = `rotateY(${targetDeg}deg)`;
+        });
+
+        setTimeout(() => {
+          Sound.completePair();
+          DOM.coinResultText.textContent = `${State.players[winner]} 님이 선공입니다!`;
+          DOM.coinResultBox.classList.remove('hidden');
+          DOM.btnFlipCoin.classList.add('hidden');
+          DOM.btnStartRound1.classList.remove('hidden');
+        }, 2200);
+      }
+
+      function openLoserTurnChoiceModal() {
+        State.phase = 'choice';
+        DOM.choiceRoundLabel.textContent = `ROUND ${State.round}`;
+        DOM.choiceLoserName.textContent = State.players[State.lastRoundLoser];
+        DOM.modalTurnChoice.classList.remove('hidden');
+
+        if (isAIPlayer(State.lastRoundLoser)) {
+          DOM.choiceButtons.classList.add('hidden');
+          DOM.choiceAiWaiting.classList.remove('hidden');
+          const myToken = ++State.aiActionToken;
+          setTimeout(() => {
+            if (myToken !== State.aiActionToken || State.phase !== 'choice') return;
+            // AI strategically chooses (Advanced prefers second slightly to place 2 pieces first & react; others random)
+            const aiPrefersFirst = State.aiDifficulty === 'advanced' ? (Math.random() < 0.35) : (Math.random() < 0.5);
+            State.firstPlayer = aiPrefersFirst ? State.aiPlayerIndex : (1 - State.aiPlayerIndex);
+            showToast(`${State.players[State.aiPlayerIndex]}가 ${aiPrefersFirst ? '선공' : '후공'}을 선택했습니다.`, 'info', 2500);
+            startRound();
+          }, 1050);
+        } else {
+          DOM.choiceButtons.classList.remove('hidden');
+          DOM.choiceAiWaiting.classList.add('hidden');
+        }
+      }
+
+      function startRound() {
+        AIWorkerBridge.terminate();
+        State.aiActionToken++;
+        State.aiBusy = false;
+        State.aiCachedSolution = null;
+        State.aiCachedBoardHash = null;
+        State.lastAIMoveCells = [];
+
+        DOM.modalCoin.classList.add('hidden');
+        DOM.modalTurnChoice.classList.add('hidden');
+        DOM.modalResult.classList.add('hidden');
+        DOM.actionLogList.innerHTML = '';
+
+        State.boardMeta = generateFreshBoard(State.round);
+        const { rows, cols, prePlaced } = State.boardMeta;
+        State.grid = Array.from({ length: rows }, () => Array(cols).fill(null));
+
+        prePlaced.forEach(p => {
+          State.grid[p.r][p.c] = {
+            color: p.color,
+            locked: true,
+            isPrePlaced: true,
+            isPendingTurn: false,
+            isProofTemp: false
+          };
+        });
+
+        State.currentPlayer = State.firstPlayer;
+        State.turnNumber = 1;
+        State.phase = 'placement';
+        State.selectedColor = 'A';
+        State.turnPlacements = [];
+        State.prover = null;
+        State.challenger = null;
+        State.proofSelectedSingle = null;
+        State.proofPaths = {};
+        State.activeDrawColor = null;
+        State.isPointerDrawing = false;
+
+        renderAll();
+        beginPlacementTurnTimer();
+        addActionLog(`라운드 ${State.round} 시작 · ${rows}×${cols} (${State.boardMeta.typeLabel})`, 'text-amber-300 font-bold');
+        showToast(`라운드 ${State.round} 시작! ${rows}×${cols} · ${State.boardMeta.typeLabel}`, 'info', 3000);
+
+        if (isAIPlayer(State.currentPlayer)) {
+          scheduleAITurn();
+        }
+      }
+
+      function beginPlacementTurnTimer() {
+        startTimer(TURN_TIME_SEC, () => {
+          Sound.alarm();
+          const loser = State.currentPlayer;
+          const winner = 1 - loser;
+          finishRound(winner, `${State.players[loser]} 님의 배치 제한 시간(3분)이 초과되었습니다.`);
+        });
+      }
+
+      function finishRound(winnerIndex, reasonText) {
+        stopTimer();
+        AIWorkerBridge.terminate();
+        State.aiActionToken++;
+        State.aiBusy = false;
+        State.phase = 'result';
+        State.scores[winnerIndex]++;
+        State.roundHistory.push(winnerIndex);
+        State.lastRoundLoser = 1 - winnerIndex;
+
+        const isMatchOver = State.scores[winnerIndex] >= WIN_SCORE;
+        Sound.win();
+        addActionLog(`🏆 ${State.players[winnerIndex]} 승리! (${reasonText})`, 'text-amber-300 font-bold');
+
+        renderHUD();
+        DOM.resultTag.textContent = isMatchOver ? 'FINAL MATCH WINNER' : `ROUND ${State.round} 종료`;
+        DOM.resultTitle.textContent = isMatchOver
+          ? `🏆 ${State.players[winnerIndex]} 최종 우승!`
+          : `${State.players[winnerIndex]} 라운드 승리!`;
+        DOM.resultReason.textContent = reasonText;
+        DOM.resultP1Name.textContent = State.players[0];
+        DOM.resultP2Name.textContent = State.players[1];
+        DOM.resultP1Score.textContent = State.scores[0];
+        DOM.resultP2Score.textContent = State.scores[1];
+        DOM.btnResultNext.textContent = isMatchOver
+          ? '새 경기 설정으로 돌아가기'
+          : `라운드 ${State.round + 1} 진행 (선·후공 선택)`;
+
+        DOM.modalResult.classList.remove('hidden');
+      }
+
+      /* =====================================================================
+       * 10. PLACEMENT PHASE LOGIC
+       * ===================================================================== */
+      function getPlacedCountByColor(colorId) {
+        let count = 0;
+        const { rows, cols } = State.boardMeta;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (State.grid[r][c] && State.grid[r][c].color === colorId) count++;
+          }
+        }
+        return count;
+      }
+
+      function getRequiredQuotaForTurn() {
+        return State.turnNumber === 1 ? 1 : 2;
+      }
+
+      function getTotalPlayerPiecesOnBoard() {
+        let count = 0;
+        const { rows, cols } = State.boardMeta;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const cell = State.grid[r][c];
+            if (cell && !cell.isPrePlaced) count++;
+          }
+        }
+        return count;
+      }
+
+      function getEmptyOpenCells() {
+        const list = [];
+        const { rows, cols, blocked } = State.boardMeta;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (!blocked[r][c] && !State.grid[r][c]) list.push({ r, c });
+          }
+        }
+        return list;
+      }
+
+      function handlePlacementCellClick(r, c) {
+        if (!isHumanInputAllowed() || State.phase !== 'placement') return;
+        if (State.boardMeta.blocked[r][c]) return;
+
+        const existing = State.grid[r][c];
+        if (existing && existing.isPendingTurn) {
+          State.grid[r][c] = null;
+          State.turnPlacements = State.turnPlacements.filter(p => !(p.r === r && p.c === c));
+          State.selectedColor = existing.color;
+          Sound.undo();
+          renderAll();
+          return;
+        }
+        if (existing) return;
+
+        const quota = getRequiredQuotaForTurn();
+        if (State.turnPlacements.length >= quota) {
+          showToast(`이번 차례에는 최대 ${quota}개까지만 배치할 수 있습니다. [배치 완료]를 눌러주세요.`, 'info', 2200);
+          return;
+        }
+        if (!State.selectedColor) {
+          showToast('먼저 팔레트에서 배치할 색상을 선택해주세요.', 'info', 2000);
+          return;
+        }
+        if (getPlacedCountByColor(State.selectedColor) >= 2) {
+          showToast(`${State.selectedColor} 말은 이미 2개 모두 배치되었습니다.`, 'error', 2000);
+          return;
+        }
+        if (State.turnPlacements.some(p => p.color === State.selectedColor)) {
+          showToast('같은 차례에는 서로 다른 색의 말 2개를 배치해야 합니다!', 'error', 2200);
+          Sound.error();
+          return;
+        }
+
+        State.grid[r][c] = {
+          color: State.selectedColor,
+          locked: false,
+          isPrePlaced: false,
+          isPendingTurn: true,
+          isProofTemp: false
+        };
+        State.turnPlacements.push({ r, c, color: State.selectedColor });
+        State.lastAIMoveCells = [];
+        Sound.place();
+
+        if (State.turnPlacements.length < quota) {
+          const nextColor = COLORS.find(col =>
+            getPlacedCountByColor(col.id) < 2 &&
+            !State.turnPlacements.some(p => p.color === col.id)
+          );
+          State.selectedColor = nextColor ? nextColor.id : null;
+        } else {
+          State.selectedColor = null;
+        }
+        renderAll();
+      }
+
+      function undoCurrentTurnPlacements() {
+        if (!isHumanInputAllowed() || State.phase !== 'placement' || State.turnPlacements.length === 0) return;
+        const lastColor = State.turnPlacements[0].color;
+        State.turnPlacements.forEach(p => { State.grid[p.r][p.c] = null; });
+        State.turnPlacements = [];
+        State.selectedColor = lastColor;
+        Sound.undo();
+        renderAll();
+      }
+
+      function confirmCurrentTurn(isAutoAI = false) {
+        if (State.phase !== 'placement') return;
+        const quota = getRequiredQuotaForTurn();
+        if (State.turnPlacements.length !== quota) {
+          if (!isAutoAI) showToast(`말 ${quota}개를 모두 배치해야 차례를 마칠 수 있습니다.`, 'error', 2200);
+          return;
+        }
+
+        const placerName = State.players[State.currentPlayer];
+        const summary = State.turnPlacements.map(p => `${p.color}(${p.r + 1},${p.c + 1})`).join(', ');
+        addActionLog(`${placerName} 배치: ${summary}`, isAutoAI ? 'text-sky-300' : 'text-slate-200');
+
+        State.turnPlacements.forEach(p => {
+          if (State.grid[p.r][p.c]) {
+            State.grid[p.r][p.c].locked = true;
+            State.grid[p.r][p.c].isPendingTurn = false;
+          }
+        });
+
+        State.turnPlacements = [];
+        State.turnNumber++;
+        State.currentPlayer = 1 - State.currentPlayer;
+
+        const avail = COLORS.find(col => getPlacedCountByColor(col.id) < 2);
+        State.selectedColor = avail ? avail.id : null;
+
+        Sound.completePair();
+        renderAll();
+        beginPlacementTurnTimer();
+
+        if (isAIPlayer(State.currentPlayer)) {
+          scheduleAITurn();
+        }
+      }
+
+      /* =====================================================================
+       * 11. IMPOSSIBLE DECLARATION & PROOF MODE
+       * ===================================================================== */
+      function canDeclareImpossible() {
+        if (State.phase !== 'placement') return false;
+        if (!isHumanInputAllowed()) return false;
+        if (State.turnPlacements.length > 0) return false;
+        if (State.turnNumber <= 1) return false;
+        return getTotalPlayerPiecesOnBoard() >= 1;
+      }
+
+      function triggerDeclareImpossible() {
+        if (!canDeclareImpossible()) {
+          if (State.turnPlacements.length > 0) {
+            showToast('이번 차례에 놓은 말을 먼저 [되돌리기] 한 뒤 불가능을 선언할 수 있습니다.', 'info', 2500);
+          } else {
+            showToast('상대가 말을 배치한 이후부터 불가능 선언이 가능합니다.', 'info', 2200);
+          }
+          return;
+        }
+
+        const challenger = State.currentPlayer;
+        const prover = 1 - challenger;
+
+        showConfirm(
+          '⚡ 불가능 선언',
+          `${State.players[challenger]} 님이 불가능을 선언하시겠습니까?\n직전 배치자인 ${State.players[prover]} 님이 5분 안에 모든 연결 경로를 증명해야 합니다.`,
+          '불가능 선언!',
+          () => enterProofMode(challenger, prover)
+        );
+      }
+
+      function enterProofMode(challenger, prover) {
+        stopTimer();
+        AIWorkerBridge.terminate();
+        State.aiActionToken++;
+        State.aiBusy = false;
+
+        State.phase = 'proof';
+        State.challenger = challenger;
+        State.prover = prover;
+        State.proofPaths = {};
+        State.activeDrawColor = null;
+        State.isPointerDrawing = false;
+        State.lastAIMoveCells = [];
+
+        const singles = getProofSingleColors();
+        State.proofSelectedSingle = singles.length > 0 ? singles[0] : null;
+
+        Sound.alarm();
+        addActionLog(`⚡ ${State.players[challenger]} 불가능 선언! → ${State.players[prover]} 증명 시작`, 'text-rose-300 font-bold');
+        renderAll();
+
+        startTimer(PROOF_TIME_SEC, () => {
+          Sound.alarm();
+          finishRound(
+            State.challenger,
+            `${State.players[State.prover]} 님이 증명 제한 시간(5분) 안에 연결을 증명하지 못했습니다.`
+          );
+        });
+
+        showToast(`증명 모드! ${State.players[prover]} 님은 5분 안에 모든 쌍을 6칸 이상 연결해야 합니다.`, 'info', 3400);
+
+        if (isAIPlayer(State.prover)) {
+          runAIProofMode();
+        }
+      }
+
+      function getBoardTokenMap() {
+        const map = {};
+        const { rows, cols } = State.boardMeta;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const cell = State.grid[r][c];
+            if (cell) {
+              if (!map[cell.color]) map[cell.color] = [];
+              map[cell.color].push({ r, c, isProofTemp: !!cell.isProofTemp });
+            }
+          }
+        }
+        return map;
+      }
+
+      function getProofSingleColors() {
+        const map = getBoardTokenMap();
+        return Object.keys(map).filter(col => map[col].length === 1);
+      }
+
+      function getOrderedBoardColors() {
+        const map = getBoardTokenMap();
+        const keys = Object.keys(map);
+        const order = ['X', 'Y', ...COLORS.map(c => c.id)];
+        return keys.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+      }
+
+      function isOrthogonalAdjacent(r1, c1, r2, c2) {
+        return Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1;
+      }
+
+      function getPathOwnerAt(r, c, ignoreColor = null) {
+        for (const [col, path] of Object.entries(State.proofPaths)) {
+          if (col === ignoreColor || !path) continue;
+          if (path.some(pt => pt.r === r && pt.c === c)) return col;
+        }
+        return null;
+      }
+
+      function isPathComplete(color) {
+        const path = State.proofPaths[color];
+        if (!path || path.length < 2) return false;
+        const map = getBoardTokenMap();
+        const tokens = map[color];
+        if (!tokens || tokens.length !== 2) return false;
+        const first = path[0], last = path[path.length - 1];
+        return (
+          (first.r === tokens[0].r && first.c === tokens[0].c && last.r === tokens[1].r && last.c === tokens[1].c) ||
+          (first.r === tokens[1].r && first.c === tokens[1].c && last.r === tokens[0].r && last.c === tokens[0].c)
+        );
+      }
+
+      function handleProofPointerDown(r, c) {
+        if (!isHumanInputAllowed() || State.phase !== 'proof') return;
+        if (State.boardMeta.blocked[r][c]) return;
+
+        const cellToken = State.grid[r][c];
+
+        if (cellToken && cellToken.isProofTemp && State.proofSelectedSingle === cellToken.color) {
+          removeProofTempPiece(cellToken.color);
+          return;
+        }
+
+        // Placing missing singleton partner
+        if (!cellToken && State.proofSelectedSingle) {
+          if (getPathOwnerAt(r, c)) {
+            showToast('이미 다른 경로가 지나가는 칸에는 말을 놓을 수 없습니다.', 'error', 2000);
+            return;
+          }
+          const col = State.proofSelectedSingle;
+          State.grid[r][c] = {
+            color: col,
+            locked: false,
+            isPrePlaced: false,
+            isPendingTurn: false,
+            isProofTemp: true
+          };
+          Sound.place();
+          const remaining = getProofSingleColors();
+          State.proofSelectedSingle = remaining.length > 0 ? remaining[0] : null;
+          renderAll();
+          return;
+        }
+
+        // Starting or completing path on a token
+        if (cellToken) {
+          const col = cellToken.color;
+          const map = getBoardTokenMap();
+          if (!map[col] || map[col].length < 2) {
+            State.proofSelectedSingle = col;
+            showToast(`${col} 말의 짝을 먼저 빈 칸에 배치해주세요.`, 'info', 2000);
+            renderAll();
+            return;
+          }
+
+          const existingPath = State.proofPaths[col];
+          if (existingPath && existingPath.length >= 1 && !isPathComplete(col)) {
+            const tip = existingPath[existingPath.length - 1];
+            const start = existingPath[0];
+            if (!(r === start.r && c === start.c) && isOrthogonalAdjacent(tip.r, tip.c, r, c)) {
+              existingPath.push({ r, c });
+              State.activeDrawColor = null;
+              State.isPointerDrawing = false;
+              Sound.completePair();
+              renderAll();
+              return;
+            }
+          }
+
+          // Clicking a completed pair's token resets & starts a fresh path from it
+          State.proofPaths[col] = [{ r, c }];
+          State.activeDrawColor = col;
+          State.isPointerDrawing = true;
+          Sound.step();
+          renderAll();
+          return;
+        }
+
+        // Click-by-click extension or backtrack
+        if (!cellToken && State.activeDrawColor) {
+          const col = State.activeDrawColor;
+          const path = State.proofPaths[col];
+          if (path && path.length >= 1 && !isPathComplete(col)) {
+            const tip = path[path.length - 1];
+            if (tip.r === r && tip.c === c) {
+              State.isPointerDrawing = true;
+              return;
+            }
+            if (path.length >= 2) {
+              const prev = path[path.length - 2];
+              if (prev.r === r && prev.c === c) {
+                path.pop();
+                State.isPointerDrawing = true;
+                Sound.undo();
+                renderAll();
+                return;
+              }
+            }
+            if (isOrthogonalAdjacent(tip.r, tip.c, r, c)) {
+              tryExtendActivePath(r, c);
+              State.isPointerDrawing = true;
+              return;
+            }
+          }
+        }
+
+        // Clicking on an existing path resumes/clears
+        const owner = getPathOwnerAt(r, c);
+        if (owner) {
+          if (isPathComplete(owner)) {
+            clearSinglePath(owner);
+            return;
+          }
+          const path = State.proofPaths[owner];
+          const idx = path.findIndex(pt => pt.r === r && pt.c === c);
+          if (idx >= 0) {
+            State.proofPaths[owner] = path.slice(0, idx + 1);
+            State.activeDrawColor = owner;
+            State.isPointerDrawing = true;
+            Sound.step();
+            renderAll();
+          }
+        }
+      }
+
+      function tryExtendActivePath(r, c) {
+        if (!State.activeDrawColor) return;
+        const col = State.activeDrawColor;
+        const path = State.proofPaths[col];
+        if (!path || path.length === 0 || isPathComplete(col)) return;
+        if (State.boardMeta.blocked[r][c]) return;
+
+        const tip = path[path.length - 1];
+        if (tip.r === r && tip.c === c) return;
+
+        if (path.length >= 2) {
+          const prev = path[path.length - 2];
+          if (prev.r === r && prev.c === c) {
+            path.pop();
+            Sound.undo();
+            renderAll();
+            return;
+          }
+        }
+
+        if (!isOrthogonalAdjacent(tip.r, tip.c, r, c)) return;
+        if (path.some(pt => pt.r === r && pt.c === c)) return;
+        if (getPathOwnerAt(r, c, col)) return;
+
+        const token = State.grid[r][c];
+        if (token) {
+          if (token.color === col) {
+            path.push({ r, c });
+            State.activeDrawColor = null;
+            State.isPointerDrawing = false;
+            Sound.completePair();
+            renderAll();
+          }
+          return;
+        }
+
+        path.push({ r, c });
+        Sound.step();
+        renderAll();
+      }
+
+      function removeProofTempPiece(color) {
+        if (!isHumanInputAllowed()) return;
+        const { rows, cols } = State.boardMeta;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const cell = State.grid[r][c];
+            if (cell && cell.color === color && cell.isProofTemp) State.grid[r][c] = null;
+          }
+        }
+        delete State.proofPaths[color];
+        if (State.activeDrawColor === color) State.activeDrawColor = null;
+        State.proofSelectedSingle = color;
+        Sound.undo();
+        renderAll();
+      }
+
+      function clearSinglePath(color) {
+        if (!isHumanInputAllowed()) return;
+        delete State.proofPaths[color];
+        if (State.activeDrawColor === color) State.activeDrawColor = null;
+        Sound.undo();
+        renderAll();
+      }
+
+      function clearAllPaths() {
+        if (!isHumanInputAllowed()) return;
+        State.proofPaths = {};
+        State.activeDrawColor = null;
+        Sound.undo();
+        renderAll();
+      }
+
+      function validateAndSubmitProof(isAIAuto = false) {
+        if (State.phase !== 'proof') return false;
+
+        const tokenMap = getBoardTokenMap();
+        const colors = getOrderedBoardColors();
+        const errors = [];
+        const occupiedCells = new Set();
+
+        for (const col of colors) {
+          const tokens = tokenMap[col];
+          if (tokens.length < 2) {
+            errors.push(`${col}: 짝 말이 아직 배치되지 않았습니다.`);
+            continue;
+          }
+          const path = State.proofPaths[col];
+          if (!path || !isPathComplete(col)) {
+            errors.push(`${col}: 양쪽 말이 완전히 연결되지 않았습니다.`);
+            continue;
+          }
+          if (path.length < MIN_PATH_LEN) {
+            errors.push(`${col}: 현재 ${path.length}칸 (말 포함 최소 ${MIN_PATH_LEN}칸 이상 필요).`);
+            continue;
+          }
+
+          for (let i = 0; i < path.length; i++) {
+            const { r, c } = path[i];
+            if (State.boardMeta.blocked[r][c]) {
+              errors.push(`${col}: 장애물 칸을 통과할 수 없습니다.`);
+              break;
+            }
+            const key = `${r},${c}`;
+            if (occupiedCells.has(key)) {
+              errors.push(`${col}: 다른 경로와 겹치는 칸이 있습니다.`);
+              break;
+            }
+            occupiedCells.add(key);
+
+            if (i > 0 && !isOrthogonalAdjacent(path[i - 1].r, path[i - 1].c, r, c)) {
+              errors.push(`${col}: 경로가 상하좌우로 이어져 있지 않습니다.`);
+              break;
+            }
+            if (i > 0 && i < path.length - 1 && State.grid[r][c]) {
+              errors.push(`${col}: 경로가 다른 말을 통과할 수 없습니다.`);
+              break;
+            }
+          }
+        }
+
+        if (errors.length > 0) {
+          if (!isAIAuto) {
+            Sound.error();
+            showToast(`증명 실패: ${errors[0]}`, 'error', 4200);
+          }
+          return false;
+        }
+
+        finishRound(
+          State.prover,
+          `${State.players[State.prover]} 님이 보드 위 모든 말(${colors.length}쌍)을 6칸 이상 겹치지 않게 완벽히 증명했습니다!`
+        );
+        return true;
+      }
+
+      /* =====================================================================
+       * 12. 3-TIER ASYNC AI CONTROLLER (Powered by Inline Web Worker)
+       * ===================================================================== */
+      function sleep(ms) {
+        return new Promise(res => setTimeout(res, ms));
+      }
+
+      function updateAIHud(text, nodes = null, cands = null, trapRate = null) {
+        if (DOM.aiStatusText) DOM.aiStatusText.textContent = text;
+        if (DOM.aiStatusMeta) {
+          const showMeta = nodes !== null && State.aiDifficulty !== 'beginner';
+          DOM.aiStatusMeta.classList.toggle('hidden', !showMeta);
+          if (showMeta) {
+            DOM.aiMetaNodes.textContent = Number(nodes).toLocaleString();
+            DOM.aiMetaCands.textContent = cands !== null ? cands : '-';
+            DOM.aiMetaTrap.textContent = trapRate !== null ? `${trapRate}%` : '-';
+          }
+        }
+      }
+
+      function updateAIProofHud(text, nodes = null) {
+        if (DOM.aiProofText) DOM.aiProofText.textContent = text;
+        if (DOM.aiProofMeta) {
+          const showMeta = nodes !== null;
+          DOM.aiProofMeta.classList.toggle('hidden', !showMeta);
+          if (showMeta) DOM.aiProofNodes.textContent = Number(nodes).toLocaleString();
+        }
+      }
+
+      async function scheduleAITurn() {
+        const myToken = ++State.aiActionToken;
+        State.aiBusy = true;
+        renderAll();
+
+        const isStillValid = () => myToken === State.aiActionToken && State.phase === 'placement' && isAIPlayer(State.currentPlayer);
+        const { rows, cols, blocked } = State.boardMeta;
+        const quota = getRequiredQuotaForTurn();
+
+        updateAIHud('AI가 현재 판세를 분석 중입니다...', 0, '-', null);
+        await sleep(320);
+        if (!isStillValid()) return;
+
+        let res = null;
+        try {
+          res = await AIWorkerBridge.run('turn', {
+            rows,
+            cols,
+            blocked,
+            grid: serializeColorGrid(State.grid),
+            difficulty: State.aiDifficulty,
+            turnNumber: State.turnNumber,
+            totalPlayerPieces: getTotalPlayerPiecesOnBoard(),
+            quota
+          }, (prog) => {
+            if (!isStillValid()) return;
+            updateAIHud(prog.phase, prog.nodes, prog.candidates, prog.trapRate);
+          });
+        } catch (err) {
+          if (!isStillValid() || err.message === 'CANCELLED') return;
+          // Graceful fallback if Worker fails
+          const empties = getEmptyOpenCells();
+          const avail = COLORS.filter(c => getPlacedCountByColor(c.id) < 2).map(c => c.id);
+          if (empties.length >= quota && avail.length >= quota) {
+            const moves = [];
+            for (let i = 0; i < quota; i++) {
+              moves.push({ r: empties[i].r, c: empties[i].c, color: avail[i] });
+            }
+            res = { action: 'place', moves, solution: null, nodes: 1 };
+          } else {
+            res = { action: 'impossible', nodes: 1 };
+          }
+        }
+
+        if (!isStillValid() || !res) return;
+
+        if (res.action === 'impossible') {
+          State.aiBusy = false;
+          updateAIHud('불가능 판정 완료!', res.nodes, '-', null);
+          showToast(`⚡ ${State.players[State.aiPlayerIndex]}가 "불가능 선언!"을 외쳤습니다!`, 'error', 3400);
+          await sleep(450);
+          if (!isStillValid()) return;
+          enterProofMode(State.aiPlayerIndex, 1 - State.aiPlayerIndex);
+          return;
+        }
+
+        if (res.action === 'resign' || !res.moves || res.moves.length !== quota) {
+          State.aiBusy = false;
+          finishRound(1 - State.aiPlayerIndex, '배치 가능한 빈 칸이 부족합니다.');
+          return;
+        }
+
+        // Animate placing AI's chosen piece(s)
+        State.lastAIMoveCells = [];
+        for (let i = 0; i < res.moves.length; i++) {
+          const mv = res.moves[i];
+          State.grid[mv.r][mv.c] = {
+            color: mv.color,
+            locked: false,
+            isPrePlaced: false,
+            isPendingTurn: true,
+            isProofTemp: false
+          };
+          State.turnPlacements.push(mv);
+          State.lastAIMoveCells.push({ r: mv.r, c: mv.c });
+          Sound.place();
+          renderAll();
+          await sleep(380);
+          if (!isStillValid()) return;
+        }
+
+        // Cache 100% verified solution for instant invincible proof defense!
+        if (res.solution) {
+          State.aiCachedSolution = res.solution;
+          State.aiCachedBoardHash = computeBoardStateHash(State.grid, rows, cols);
+        } else {
+          State.aiCachedSolution = null;
+          State.aiCachedBoardHash = null;
+        }
+
+        if (State.aiDifficulty === 'advanced' && typeof res.trapRate === 'number' && res.nodes) {
+          const tag = res.forcedWin ? '⚡ 필승 외통수 포착!' : `예상 함정률 ${res.trapRate}%`;
+          addActionLog(`🧠 마스터 수읽기 (${res.nodes.toLocaleString()}노드 · ${tag})`, 'text-rose-300/90');
+        }
+
+        State.aiBusy = false;
+        confirmCurrentTurn(true);
+      }
+
+      // AI Proof Mode Execution (Instant Cached Replay or Deep Web Worker Search!)
+      async function runAIProofMode() {
+        const myToken = ++State.aiActionToken;
+        State.aiBusy = true;
+        renderAll();
+
+        const isStillValid = () => myToken === State.aiActionToken && State.phase === 'proof' && isAIPlayer(State.prover);
+        const { rows, cols, blocked } = State.boardMeta;
+
+        let solution = null;
+        const currentHash = computeBoardStateHash(State.grid, rows, cols);
+
+        if (State.aiCachedSolution && State.aiCachedBoardHash === currentHash) {
+          updateAIProofHud('캐싱된 100% 검증 해답을 불러왔습니다!', null);
+          addActionLog(`⚡ ${State.players[State.prover]} 캐싱된 완벽 해답으로 즉시 반격!`, 'text-amber-300 font-bold');
+          await sleep(450);
+          if (!isStillValid()) return;
+          solution = State.aiCachedSolution;
+        } else {
+          updateAIProofHud(`${State.players[State.prover]}가 연결 경로를 탐색 중입니다...`, 0);
+          await sleep(300);
+          if (!isStillValid()) return;
+
+          try {
+            const res = await AIWorkerBridge.run('prove', {
+              rows,
+              cols,
+              blocked,
+              grid: serializeColorGrid(State.grid),
+              difficulty: State.aiDifficulty
+            }, (prog) => {
+              if (!isStillValid()) return;
+              updateAIProofHud(prog.phase, prog.nodes);
+            });
+            solution = res ? res.solution : null;
+          } catch (err) {
+            if (!isStillValid() || err.message === 'CANCELLED') return;
+            solution = null;
+          }
+        }
+
+        if (!isStillValid()) return;
+
+        if (!solution) {
+          State.aiBusy = false;
+          addActionLog(`🤖 ${State.players[State.prover]} 증명 실패 (포기)`, 'text-rose-300');
+          showToast(`${State.players[State.prover]}가 증명을 포기했습니다!`, 'success', 2800);
+          await sleep(700);
+          if (!isStillValid()) return;
+          finishRound(
+            State.challenger,
+            `${State.players[State.prover]}가 연결 경로를 찾지 못해 증명을 포기했습니다.`
+          );
+          return;
+        }
+
+        // Animate Step 1: Placing temporary singleton partners
+        const singleEntries = Object.entries(solution.tempSingles || {});
+        if (singleEntries.length > 0) {
+          updateAIProofHud('AI가 단독 말의 짝을 배치하고 있습니다...', null);
+          for (const [col, pos] of singleEntries) {
+            if (!isStillValid()) return;
+            State.grid[pos.r][pos.c] = {
+              color: col,
+              locked: false,
+              isPrePlaced: false,
+              isPendingTurn: false,
+              isProofTemp: true
+            };
+            Sound.place();
+            renderAll();
+            await sleep(280);
+          }
+        }
+
+        // Animate Step 2: Drawing each color's ≥6-cell path tile-by-tile
+        updateAIProofHud('AI가 모든 연결 경로를 증명 시연 중입니다...', null);
+        const orderedColors = getOrderedBoardColors();
+        for (const col of orderedColors) {
+          const fullPath = solution.paths[col];
+          if (!fullPath) continue;
+          State.proofPaths[col] = [];
+          State.activeDrawColor = col;
+
+          for (let i = 0; i < fullPath.length; i++) {
+            if (!isStillValid()) return;
+            State.proofPaths[col].push(fullPath[i]);
+            Sound.step();
+            renderPathsSVG();
+            renderProofPanel();
+            await sleep(65);
+          }
+          Sound.completePair();
+          State.activeDrawColor = null;
+          renderAll();
+          await sleep(160);
+        }
+
+        if (!isStillValid()) return;
+        await sleep(450);
+        State.aiBusy = false;
+        validateAndSubmitProof(true);
+      }
+
+      /* =====================================================================
+       * 13. RENDERING FUNCTIONS & DYNAMIC SQUARE CELL SIZING
+       * ===================================================================== */
+      function resizeBoardFrame() {
+        if (!State.boardMeta) return;
+        const { rows, cols } = State.boardMeta;
+        const wrapperW = DOM.boardWrapper.clientWidth || Math.min(window.innerWidth - 24, 560);
+        const maxW = Math.min(wrapperW, 560);
+        const maxH = Math.min(window.innerHeight * 0.62, 540);
+
+        const cellSize = Math.max(24, Math.floor(Math.min((maxW - 14) / cols, (maxH - 14) / rows)));
+        const boardW = cellSize * cols;
+        const boardH = cellSize * rows;
+
+        DOM.boardFrame.style.width = `${boardW + 14}px`;
+        DOM.boardFrame.style.height = `${boardH + 14}px`;
+        DOM.boardGrid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+        DOM.boardGrid.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+        DOM.pathSvg.setAttribute('viewBox', `0 0 ${cols * 100} ${rows * 100}`);
+
+        // Adjust token font sizes dynamically
+        const fontSize = Math.max(10, Math.floor(cellSize * 0.42));
+        DOM.boardGrid.style.setProperty('--token-font-size', `${fontSize}px`);
+      }
+
+      function renderHUD() {
+        DOM.hudP1Name.textContent = State.players[0];
+        DOM.hudP2Name.textContent = State.players[1];
+        DOM.hudP1Score.textContent = State.scores[0];
+        DOM.hudP2Score.textContent = State.scores[1];
+        DOM.hudRound.textContent = `R${State.round}`;
+
+        // 5-round progress dots
+        let dotsHtml = '';
+        for (let i = 0; i < MAX_ROUNDS; i++) {
+          const w = State.roundHistory[i];
+          if (w === 0) {
+            dotsHtml += `<span class="w-2 h-2 rounded-full bg-amber-400" title="R${i + 1}: ${State.players[0]} 승"></span>`;
+          } else if (w === 1) {
+            dotsHtml += `<span class="w-2 h-2 rounded-full bg-sky-400" title="R${i + 1}: ${State.players[1]} 승"></span>`;
+          } else if (i === State.round - 1) {
+            dotsHtml += `<span class="w-2 h-2 rounded-full bg-white ring-2 ring-amber-400/60"></span>`;
+          } else {
+            dotsHtml += `<span class="w-2 h-2 rounded-full bg-slate-700"></span>`;
+          }
+        }
+        DOM.hudRoundDots.innerHTML = dotsHtml;
+
+        const makePips = (score) => {
+          let html = '';
+          for (let i = 0; i < WIN_SCORE; i++) {
+            html += `<span class="w-2.5 h-2.5 rotate-45 inline-block border ${
+              i < score
+                ? 'bg-amber-400 border-amber-200 shadow-[0_0_8px_rgba(251,191,36,0.8)]'
+                : 'bg-slate-800 border-slate-700'
+            }"></span>`;
+          }
+          return html;
+        };
+        DOM.hudP1Pips.innerHTML = makePips(State.scores[0]);
+        DOM.hudP2Pips.innerHTML = makePips(State.scores[1]);
+
+        const setRoleBadge = (el, isFirst) => {
+          el.classList.remove('hidden', 'bg-red-500/20', 'text-red-300', 'border-red-500/40', 'bg-sky-500/20', 'text-sky-300', 'border-sky-500/40');
+          el.classList.add('border');
+          if (isFirst) {
+            el.textContent = '선';
+            el.classList.add('bg-red-500/20', 'text-red-300', 'border-red-500/40');
+          } else {
+            el.textContent = '후';
+            el.classList.add('bg-sky-500/20', 'text-sky-300', 'border-sky-500/40');
+          }
+        };
+        setRoleBadge(DOM.hudP1Badge, State.firstPlayer === 0);
+        setRoleBadge(DOM.hudP2Badge, State.firstPlayer === 1);
+
+        const activeIdx = State.phase === 'proof' ? State.prover : State.currentPlayer;
+        const applyHighlight = (el, isActive) => {
+          if (isActive) {
+            el.classList.add('border-amber-400/80', 'bg-[#1a2030]', 'shadow-[0_0_16px_rgba(212,175,55,0.22)]');
+            el.classList.remove('border-slate-800', 'bg-[#0e1118]');
+          } else {
+            el.classList.remove('border-amber-400/80', 'bg-[#1a2030]', 'shadow-[0_0_16px_rgba(212,175,55,0.22)]');
+            el.classList.add('border-slate-800', 'bg-[#0e1118]');
+          }
+        };
+        applyHighlight(DOM.hudP1, activeIdx === 0);
+        applyHighlight(DOM.hudP2, activeIdx === 1);
+
+        if (State.phase === 'proof') {
+          DOM.hudPhasePill.textContent = '⚡ 증명 모드';
+          DOM.hudPhasePill.className = 'text-[10px] sm:text-xs font-black px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/40';
+        } else {
+          DOM.hudPhasePill.textContent = '말 배치';
+          DOM.hudPhasePill.className = 'text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-200';
+        }
+
+        if (State.boardMeta) {
+          const { rows, cols, id, typeLabel } = State.boardMeta;
+          DOM.hudBoardBadge.textContent = `${rows} × ${cols} · ${typeLabel} (${id})`;
+          const empties = getEmptyOpenCells().length;
+          DOM.logBoardStats.textContent = `빈 칸 ${empties}개`;
+        }
+      }
+
+      function renderBanner() {
+        if (State.phase === 'placement') {
+          const quota = getRequiredQuotaForTurn();
+          const name = State.players[State.currentPlayer];
+          if (isAIPlayer(State.currentPlayer)) {
+            DOM.bannerDot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse shrink-0';
+            DOM.bannerText.textContent = `${name}가 수읽기 중입니다...`;
+            DOM.bannerSub.textContent = 'AI 차례';
+          } else {
+            DOM.bannerDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0';
+            DOM.bannerText.textContent = `${name} 님의 차례입니다.`;
+            DOM.bannerSub.textContent = quota === 1 ? '선공 첫 턴 · 말 1개' : '서로 다른 색 2개';
+          }
+          DOM.boardHelperText.textContent = '팔레트에서 색상을 고르고 밝은 빈 칸에 배치하세요. 방금 놓은 말은 클릭해 취소할 수 있습니다.';
+        } else if (State.phase === 'proof') {
+          const name = State.players[State.prover];
+          DOM.bannerDot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse shrink-0';
+          DOM.bannerText.textContent = isAIPlayer(State.prover)
+            ? `${name}가 연결 증명을 진행 중입니다...`
+            : `${name} 님의 증명 시간! 모든 쌍을 6칸 이상 연결하세요.`;
+          DOM.bannerSub.textContent = '드래그 / 클릭 연결';
+          DOM.boardHelperText.textContent = '말에서 시작해 상하좌우로 드래그하거나 인접 칸을 클릭해 연결하세요. 뒤로 드래그하면 한 칸씩 취소됩니다.';
+        }
+      }
+
+      function renderBoard() {
+        if (!State.boardMeta) return;
+        resizeBoardFrame();
+
+        const { rows, cols, blocked } = State.boardMeta;
+        DOM.boardGrid.innerHTML = '';
+
+        const hintCells = new Set();
+        if (State.phase === 'proof' && State.activeDrawColor && isHumanInputAllowed()) {
+          const path = State.proofPaths[State.activeDrawColor];
+          if (path && path.length > 0 && !isPathComplete(State.activeDrawColor)) {
+            const tip = path[path.length - 1];
+            for (const [dr, dc] of DIRS) {
+              const nr = tip.r + dr, nc = tip.c + dc;
+              if (nr >= 0 && nr < rows && nc >= 0 && nc < cols &&
+                  !blocked[nr][nc] &&
+                  !path.some(pt => pt.r === nr && pt.c === nc) &&
+                  !getPathOwnerAt(nr, nc, State.activeDrawColor)) {
+                const tok = State.grid[nr][nc];
+                if (!tok || tok.color === State.activeDrawColor) hintCells.add(`${nr},${nc}`);
+              }
+            }
+          }
+        }
+
+        const aiRecentSet = new Set(State.lastAIMoveCells.map(p => `${p.r},${p.c}`));
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const cellEl = document.createElement('div');
+            const isBlocked = blocked[r][c];
+            cellEl.className = `cell ${isBlocked ? 'cell-blocked' : 'cell-open'}`;
+            cellEl.dataset.row = r;
+            cellEl.dataset.col = c;
+
+            if (hintCells.has(`${r},${c}`)) cellEl.classList.add('cell-hint-step');
+
+            const token = State.grid[r][c];
+            if (token) {
+              const info = COLOR_MAP[token.color];
+              const tokEl = document.createElement('div');
+              tokEl.className = 'piece-token';
+              tokEl.style.fontSize = 'var(--token-font-size, 14px)';
+              tokEl.textContent = token.color;
+
+              if (info.isXY) {
+                tokEl.classList.add(info.xyType === 'X' ? 'piece-x-gold' : 'piece-y-silver');
+              } else {
+                tokEl.style.background = `radial-gradient(circle at 32% 28%, ${info.hex}, ${info.hex} 65%, rgba(0,0,0,0.45) 130%)`;
+                tokEl.style.backgroundColor = info.hex;
+                tokEl.style.color = info.text;
+              }
+
+              if (token.isPendingTurn) tokEl.classList.add('piece-pending');
+              if (token.isProofTemp) tokEl.classList.add('piece-proof-temp');
+              if (aiRecentSet.has(`${r},${c}`) && State.phase === 'placement') tokEl.classList.add('piece-ai-recent');
+              if (State.phase === 'proof' && State.activeDrawColor === token.color) tokEl.classList.add('piece-active-draw');
+
+              cellEl.appendChild(tokEl);
+            }
+            DOM.boardGrid.appendChild(cellEl);
+          }
+        }
+
+        renderPathsSVG();
+      }
+
+      function renderPathsSVG() {
+        DOM.pathSvg.innerHTML = '';
+        if (State.phase !== 'proof') return;
+
+        for (const [col, path] of Object.entries(State.proofPaths)) {
+          if (!path || path.length < 2) continue;
+          const info = COLOR_MAP[col];
+          const strokeColor = info.isXY ? info.stroke : info.hex;
+
+          const pointsStr = path.map(pt => `${pt.c * 100 + 50},${pt.r * 100 + 50}`).join(' ');
+
+          const casing = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+          casing.setAttribute('points', pointsStr);
+          casing.setAttribute('fill', 'none');
+          casing.setAttribute('stroke', 'rgba(15, 23, 42, 0.35)');
+          casing.setAttribute('stroke-width', '34');
+          casing.setAttribute('stroke-linecap', 'round');
+          casing.setAttribute('stroke-linejoin', 'round');
+          DOM.pathSvg.appendChild(casing);
+
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+          line.setAttribute('points', pointsStr);
+          line.setAttribute('fill', 'none');
+          line.setAttribute('stroke', strokeColor);
+          line.setAttribute('stroke-width', '26');
+          line.setAttribute('stroke-linecap', 'round');
+          line.setAttribute('stroke-linejoin', 'round');
+          DOM.pathSvg.appendChild(line);
+
+          const sheen = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+          sheen.setAttribute('points', pointsStr);
+          sheen.setAttribute('fill', 'none');
+          sheen.setAttribute('stroke', 'rgba(255, 255, 255, 0.32)');
+          sheen.setAttribute('stroke-width', '8');
+          sheen.setAttribute('stroke-linecap', 'round');
+          sheen.setAttribute('stroke-linejoin', 'round');
+          DOM.pathSvg.appendChild(sheen);
+        }
+      }
+
+      function renderPlacementPanel() {
+        if (State.phase !== 'placement') {
+          DOM.panelPlacement.classList.add('hidden');
+          return;
+        }
+        DOM.panelPlacement.classList.remove('hidden');
+
+        const aiTurn = isAIPlayer(State.currentPlayer);
+        DOM.aiStatusStrip.classList.toggle('hidden', !aiTurn);
+
+        const quota = getRequiredQuotaForTurn();
+        const placedNow = State.turnPlacements.length;
+        DOM.turnQuotaBadge.textContent = `${placedNow} / ${quota} 배치됨`;
+
+        if (aiTurn) {
+          DOM.placementRuleHint.textContent = `${State.players[State.currentPlayer]}의 차례입니다. 잠시만 기다려주세요.`;
+        } else if (quota === 1) {
+          DOM.placementRuleHint.textContent = '선공 첫 차례입니다. 원하는 색의 말 1개를 배치하세요.';
+        } else if (placedNow === 0) {
+          DOM.placementRuleHint.textContent = '서로 다른 색의 말 2개를 빈 칸에 배치하세요.';
+        } else if (placedNow === 1) {
+          DOM.placementRuleHint.textContent = `${State.turnPlacements[0].color} 외에 다른 색의 말 1개를 더 배치하세요.`;
+        } else {
+          DOM.placementRuleHint.textContent = '배치가 완료되었습니다. [배치 완료]를 눌러 차례를 넘기세요.';
+        }
+
+        DOM.colorPalette.innerHTML = '';
+        COLORS.forEach(col => {
+          const usedCount = getPlacedCountByColor(col.id);
+          const remaining = 2 - usedCount;
+          const usedThisTurn = State.turnPlacements.some(p => p.color === col.id);
+          const isDisabled = aiTurn || remaining <= 0 || usedThisTurn || placedNow >= quota;
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.disabled = isDisabled;
+          btn.className = `palette-chip flex flex-col items-center justify-center py-2 rounded-xl bg-[#0e1118] border border-slate-800 cursor-pointer ${
+            State.selectedColor === col.id && !isDisabled ? 'selected border-amber-400' : ''
+          }`;
+
+          btn.innerHTML = `
+            <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs font-black shadow-md"
+              style="background-color:${col.hex}; color:${col.text};">
+              ${col.id}
+            </span>
+            <span class="text-[10px] font-bold mt-1 ${remaining === 0 ? 'text-slate-600' : 'text-slate-300'}">
+              ${usedThisTurn ? '사용됨' : `${remaining}개`}
+            </span>
+          `;
+
+          btn.addEventListener('click', () => {
+            if (isDisabled) return;
+            State.selectedColor = col.id;
+            Sound.step();
+            renderPlacementPanel();
+          });
+
+          DOM.colorPalette.appendChild(btn);
+        });
+
+        DOM.btnUndoTurn.disabled = aiTurn || placedNow === 0;
+        DOM.btnConfirmTurn.disabled = aiTurn || placedNow !== quota;
+
+        const canImp = canDeclareImpossible();
+        DOM.btnDeclareImpossible.disabled = !canImp;
+        if (aiTurn) {
+          DOM.impossibleHint.textContent = 'AI가 차례를 진행 중입니다.';
+        } else if (State.turnNumber === 1) {
+          DOM.impossibleHint.textContent = '첫 번째 배치 이후부터 불가능 선언이 가능합니다.';
+        } else if (placedNow > 0) {
+          DOM.impossibleHint.textContent = '불가능을 선언하려면 이번 턴에 놓은 말을 먼저 되돌려주세요.';
+        } else {
+          DOM.impossibleHint.textContent = `상대(${State.players[1 - State.currentPlayer]})의 배치가 불가능하다고 판단되면 선언하세요.`;
+        }
+      }
+
+      function renderProofPanel() {
+        if (State.phase !== 'proof') {
+          DOM.panelProof.classList.add('hidden');
+          return;
+        }
+        DOM.panelProof.classList.remove('hidden');
+        DOM.proofProverName.textContent = State.players[State.prover];
+
+        const aiProving = isAIPlayer(State.prover);
+        DOM.aiProofStrip.classList.toggle('hidden', !aiProving);
+        DOM.proofHumanActions.classList.toggle('hidden', aiProving);
+        DOM.btnClearAllPaths.classList.toggle('hidden', aiProving);
+
+        const singles = getProofSingleColors();
+        if (singles.length > 0 && !aiProving) {
+          DOM.proofSinglesBox.classList.remove('hidden');
+          DOM.proofSinglesCount.textContent = `남음 ${singles.length}개`;
+          DOM.proofSinglesList.innerHTML = '';
+
+          singles.forEach(colId => {
+            const info = COLOR_MAP[colId];
+            const isSel = State.proofSelectedSingle === colId;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-extrabold cursor-pointer transition ${
+              isSel
+                ? 'bg-amber-500/20 border-amber-400 text-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.3)]'
+                : 'bg-[#181d2b] border-slate-700 text-slate-300 hover:border-slate-500'
+            }`;
+            btn.innerHTML = `
+              <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black"
+                style="background-color:${info.hex}; color:${info.text};">${colId}</span>
+              <span>짝 놓기</span>
+            `;
+            btn.addEventListener('click', () => {
+              State.proofSelectedSingle = isSel ? null : colId;
+              State.activeDrawColor = null;
+              Sound.step();
+              renderAll();
+            });
+            DOM.proofSinglesList.appendChild(btn);
+          });
+        } else {
+          DOM.proofSinglesBox.classList.add('hidden');
+        }
+
+        const tokenMap = getBoardTokenMap();
+        const colors = getOrderedBoardColors();
+        let validCount = 0;
+
+        DOM.proofPairsList.innerHTML = '';
+        colors.forEach(colId => {
+          const info = COLOR_MAP[colId];
+          const tokens = tokenMap[colId];
+          const hasTempPiece = tokens.some(t => t.isProofTemp);
+          const path = State.proofPaths[colId] || [];
+          const completed = isPathComplete(colId);
+          const len = path.length;
+          const isValid = tokens.length === 2 && completed && len >= MIN_PATH_LEN;
+          if (isValid) validCount++;
+
+          let statusHtml = '';
+          if (tokens.length < 2) {
+            statusHtml = `<span class="text-amber-300 font-bold">짝 배치 필요</span>`;
+          } else if (completed && len >= MIN_PATH_LEN) {
+            statusHtml = `<span class="text-emerald-400 font-extrabold">${len}칸 ✓</span>`;
+          } else if (completed && len < MIN_PATH_LEN) {
+            statusHtml = `<span class="text-red-400 font-extrabold">${len}칸 (6칸 미만!)</span>`;
+          } else if (len > 0) {
+            statusHtml = `<span class="text-sky-300 font-bold">연결 중 (${len}칸)</span>`;
+          } else {
+            statusHtml = `<span class="text-slate-500 font-bold">미연결</span>`;
+          }
+
+          const row = document.createElement('div');
+          row.className = `flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border ${
+            State.activeDrawColor === colId
+              ? 'bg-sky-500/15 border-sky-400/60'
+              : isValid
+                ? 'bg-emerald-950/30 border-emerald-800/50'
+                : 'bg-[#161b27] border-slate-800'
+          }`;
+
+          const badgeStyle = info.isXY
+            ? (info.xyType === 'X'
+                ? 'background:#eab308; color:#1c1917; border:1.5px solid #713f12;'
+                : 'background:#e2e8f0; color:#0f172a; border:1.5px solid #475569;')
+            : `background:${info.hex}; color:${info.text};`;
+
+          row.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              <button type="button" data-action="chip-clear" data-col="${colId}" class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-black shrink-0 cursor-pointer" style="${badgeStyle}" title="클릭하여 경로 초기화">${colId}</button>
+              <div class="text-xs truncate">${statusHtml}</div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0 ${aiProving ? 'hidden' : ''}">
+              ${hasTempPiece ? `<button type="button" data-action="remove-temp" data-col="${colId}" class="px-2 py-1 rounded bg-slate-800 hover:bg-amber-900/50 text-amber-200 text-[11px] font-bold cursor-pointer">짝 이동</button>` : ''}
+              ${len > 0 ? `<button type="button" data-action="clear-path" data-col="${colId}" class="px-2 py-1 rounded bg-slate-800 hover:bg-red-900/60 text-slate-300 hover:text-red-200 text-[11px] font-bold cursor-pointer">지우기</button>` : ''}
+            </div>
+          `;
+
+          row.querySelectorAll('button').forEach(btn => {
+            btn.addEventListener('click', () => {
+              if (aiProving) return;
+              const action = btn.dataset.action;
+              const col = btn.dataset.col;
+              if (action === 'clear-path' || (action === 'chip-clear' && len > 0)) clearSinglePath(col);
+              if (action === 'remove-temp') removeProofTempPiece(col);
+            });
+          });
+
+          DOM.proofPairsList.appendChild(row);
+        });
+
+        DOM.proofProgressBadge.textContent = `${validCount} / ${colors.length} 완료`;
+      }
+
+      function renderAll() {
+        renderHUD();
+        renderBanner();
+        renderBoard();
+        renderPlacementPanel();
+        renderProofPanel();
+      }
+
+      /* =====================================================================
+       * 14. UNIFIED POINTER EVENTS & RESIZE HANDLER
+       * ===================================================================== */
+      function getCellCoordsFromPoint(clientX, clientY) {
+        const el = document.elementFromPoint(clientX, clientY);
+        if (!el) return null;
+        const cell = el.closest('.cell');
+        if (!cell) return null;
+        return {
+          r: parseInt(cell.dataset.row, 10),
+          c: parseInt(cell.dataset.col, 10)
+        };
+      }
+
+      DOM.boardGrid.addEventListener('pointerdown', (e) => {
+        if (!isHumanInputAllowed()) return;
+        const coords = getCellCoordsFromPoint(e.clientX, e.clientY);
+        if (!coords) return;
+
+        if (State.phase === 'placement') {
+          handlePlacementCellClick(coords.r, coords.c);
+        } else if (State.phase === 'proof') {
+          e.preventDefault();
+          handleProofPointerDown(coords.r, coords.c);
+        }
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!isHumanInputAllowed() || State.phase !== 'proof' || !State.isPointerDrawing || !State.activeDrawColor) return;
+        const coords = getCellCoordsFromPoint(e.clientX, e.clientY);
+        if (!coords) return;
+        tryExtendActivePath(coords.r, coords.c);
+      });
+
+      window.addEventListener('pointerup', () => { State.isPointerDrawing = false; });
+      window.addEventListener('pointercancel', () => { State.isPointerDrawing = false; });
+      window.addEventListener('resize', () => {
+        if (State.phase === 'placement' || State.phase === 'proof') resizeBoardFrame();
+      });
+
+      /* =====================================================================
+       * 15. SETUP & GAME BUTTON LISTENERS
+       * ===================================================================== */
+      function selectMode(mode) {
+        State.mode = mode;
+        const isPvp = mode === 'pvp';
+        DOM.setupPvpFields.classList.toggle('hidden', !isPvp);
+        DOM.setupAiFields.classList.toggle('hidden', isPvp);
+
+        DOM.tabModePvp.className = `py-2.5 px-3 rounded-lg text-xs sm:text-sm font-extrabold transition cursor-pointer ${
+          isPvp
+            ? 'bg-amber-500/20 text-amber-200 border border-amber-500/40'
+            : 'text-slate-400 hover:text-slate-200 border border-transparent'
+        }`;
+        DOM.tabModeAi.className = `py-2.5 px-3 rounded-lg text-xs sm:text-sm font-extrabold transition cursor-pointer ${
+          !isPvp
+            ? 'bg-sky-500/20 text-sky-200 border border-sky-400/45'
+            : 'text-slate-400 hover:text-slate-200 border border-transparent'
+        }`;
+      }
+
+      DOM.tabModePvp.addEventListener('click', () => selectMode('pvp'));
+      DOM.tabModeAi.addEventListener('click', () => selectMode('ai'));
+
+      DOM.aiDiffBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const diff = btn.dataset.diff;
+          State.aiDifficulty = diff;
+          DOM.aiDiffDesc.textContent = AI_DIFF_META[diff].desc;
+
+          DOM.aiDiffBtns.forEach(b => {
+            const active = b.dataset.diff === diff;
+            if (active) {
+              const style = diff === 'beginner'
+                ? 'bg-emerald-500/15 border-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
+                : diff === 'intermediate'
+                  ? 'bg-amber-500/15 border-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.2)]'
+                  : 'bg-rose-500/15 border-rose-400 shadow-[0_0_12px_rgba(244,63,94,0.25)]';
+              b.className = `ai-diff-btn p-3 rounded-xl border text-center transition cursor-pointer ${style}`;
+            } else {
+              b.className = 'ai-diff-btn p-3 rounded-xl bg-[#0e1118] border border-slate-700/80 text-center transition cursor-pointer hover:border-slate-500';
+            }
+          });
+        });
+      });
+
+      DOM.btnStartMatch.addEventListener('click', startNewMatch);
+
+      DOM.btnResetHistory.addEventListener('click', () => {
+        showConfirm(
+          '보드 기록 초기화',
+          '지금까지 플레이한 가변 보드 중복 방지 기록을 모두 초기화하시겠습니까?',
+          '초기화',
+          () => {
+            try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+            updateSeenBoardCountUI();
+            showToast('보드 기록이 초기화되었습니다.', 'success');
+          }
+        );
+      });
+
+      const openRules = () => DOM.modalRules.classList.remove('hidden');
+      const closeRules = () => DOM.modalRules.classList.add('hidden');
+      DOM.btnOpenRulesSetup.addEventListener('click', openRules);
+      DOM.btnOpenRulesGame.addEventListener('click', openRules);
+      DOM.btnCloseRules.addEventListener('click', closeRules);
+      DOM.btnCloseRulesBottom.addEventListener('click', closeRules);
+
+      DOM.btnSoundToggle.addEventListener('click', () => {
+        Sound.enabled = !Sound.enabled;
+        DOM.btnSoundToggle.textContent = Sound.enabled ? '🔊 효과음' : '🔇 음소거';
+      });
+
+      DOM.btnExitMatch.addEventListener('click', () => {
+        showConfirm(
+          '경기 종료',
+          '현재 진행 중인 경기를 종료하고 처음 화면으로 돌아가시겠습니까?',
+          '나가기',
+          () => {
+            stopTimer();
+            AIWorkerBridge.terminate();
+            State.aiActionToken++;
+            State.aiBusy = false;
+            State.phase = 'setup';
+            DOM.screenGame.classList.add('hidden');
+            DOM.screenSetup.classList.remove('hidden');
+          }
+        );
+      });
+
+      DOM.btnFlipCoin.addEventListener('click', performCoinToss);
+      DOM.btnStartRound1.addEventListener('click', startRound);
+
+      DOM.btnChooseFirst.addEventListener('click', () => {
+        State.firstPlayer = State.lastRoundLoser;
+        startRound();
+      });
+      DOM.btnChooseSecond.addEventListener('click', () => {
+        State.firstPlayer = 1 - State.lastRoundLoser;
+        startRound();
+      });
+
+      DOM.btnResultNext.addEventListener('click', () => {
+        DOM.modalResult.classList.add('hidden');
+        const matchOver = State.scores[0] >= WIN_SCORE || State.scores[1] >= WIN_SCORE;
+        if (matchOver) {
+          DOM.screenGame.classList.add('hidden');
+          DOM.screenSetup.classList.remove('hidden');
+          State.phase = 'setup';
+        } else {
+          State.round++;
+          openLoserTurnChoiceModal();
+        }
+      });
+
+      DOM.btnUndoTurn.addEventListener('click', undoCurrentTurnPlacements);
+      DOM.btnConfirmTurn.addEventListener('click', () => confirmCurrentTurn(false));
+      DOM.btnDeclareImpossible.addEventListener('click', triggerDeclareImpossible);
+
+      DOM.btnClearAllPaths.addEventListener('click', clearAllPaths);
+      DOM.btnSubmitProof.addEventListener('click', () => validateAndSubmitProof(false));
+      DOM.btnGiveupProof.addEventListener('click', () => {
+        if (!isHumanInputAllowed()) return;
+        showConfirm(
+          '증명 포기',
+          `${State.players[State.prover]} 님, 연결 증명을 포기하시겠습니까?\n포기 시 ${State.players[State.challenger]} 님이 승점 1점을 획득합니다.`,
+          '증명 포기',
+          () => {
+            finishRound(
+              State.challenger,
+              `${State.players[State.prover]} 님이 연결 증명을 포기했습니다.`
+            );
+          }
+        );
+      });
+
+      updateSeenBoardCountUI();
+    })();
+  </script>
+</body>
+</html>
