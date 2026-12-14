@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>나만의 수업 게임 센터</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Jua', sans-serif;
+            background: linear-gradient(135deg, #0f172a, #1e3a8a, #4c1d95);
+            color: white;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between py-12 px-6">
+
+    <!-- 상단 타이틀 -->
+    <header class="text-center max-w-2xl mb-10">
+        <div class="inline-block bg-white/15 border border-white/20 px-5 py-1.5 rounded-full text-indigo-200 text-lg mb-4 backdrop-blur-sm">
+            🎮 실시간 참여형 교실 보드게임
+        </div>
+        <h1 class="text-4xl md:text-6xl font-bold mb-4 drop-shadow-lg tracking-wide">
+            나만의 게임 사이트
+        </h1>
+        <p class="text-lg md:text-xl text-indigo-100/90">
+            플레이할 게임을 선택하세요. 선생님은 방을 만들고, 학생은 PIN 번호로 입장할 수 있습니다.
+        </p>
+    </header>
+
+    <!-- 게임 카드 목록 -->
+    <main class="w-full max-w-5xl grid grid-cols-1 md:grid-cols-2 gap-8 mb-12">
+
+        <!-- 1. 주사위 확률 게임 카드 -->
+        <section class="bg-white/10 backdrop-blur-md border border-white/20 rounded-[2rem] p-8 shadow-2xl flex flex-col justify-between hover:bg-white/15 transition-all">
+            <div>
+                <div class="flex items-center justify-between mb-5">
+                    <span class="text-6xl">🎲</span>
+                    <span class="bg-blue-500/30 border border-blue-300/40 text-blue-100 px-4 py-1 rounded-full text-sm">
+                        확률 · 도박 예방 교육
+                    </span>
+                </div>
+                <h2 class="text-3xl font-bold mb-3 text-yellow-300">주사위 확률 게임</h2>
+                <p class="text-indigo-100/90 text-lg leading-relaxed mb-8">
+                    두 주사위의 합을 예측해 베팅하며 기댓값과 확률의 원리를 직접 체험하는 실시간 게임입니다.
+                </p>
+            </div>
+
+            <div class="flex flex-col gap-3">
+                <a href="./dice/admin.html"
+                   class="w-full text-center bg-blue-500 hover:bg-blue-400 text-white text-2xl py-4 rounded-2xl font-bold shadow-[0_6px_0_rgb(29,78,216)] hover:translate-y-1 hover:shadow-[0_3px_0_rgb(29,78,216)] transition-all">
+                    👨‍🏫 관리자 (방 만들기)
+                </a>
+                <a href="./dice/index.html"
+                   class="w-full text-center bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xl py-3.5 rounded-2xl font-bold transition-all">
+                    🎓 학생 입장하기
+                </a>
+            </div>
+        </section>
+
+        <!-- 2. 스트림스 게임 카드 -->
+        <section class="bg-white/10 backdrop-blur-md border border-white/20 rounded-[2rem] p-8 shadow-2xl flex flex-col justify-between hover:bg-white/15 transition-all">
+            <div>
+                <div class="flex items-center justify-between mb-5">
+                    <span class="text-6xl">🔢</span>
+                    <span class="bg-pink-500/30 border border-pink-300/40 text-pink-100 px-4 py-1 rounded-full text-sm">
+                        전략 · 오름차순 퍼즐
+                    </span>
+                </div>
+                <h2 class="text-3xl font-bold mb-3 text-pink-300">스트림스 (Streams)</h2>
+                <p class="text-indigo-100/90 text-lg leading-relaxed mb-8">
+                    무작위로 뽑히는 20개의 숫자를 빈칸에 배치해 가장 긴 오름차순 스트림을 만드는 두뇌 게임입니다.
+                </p>
+            </div>
+
+            <div class="flex flex-col gap-3">
+                <a href="./streams/admin.html"
+                   class="w-full text-center bg-pink-500 hover:bg-pink-400 text-white text-2xl py-4 rounded-2xl font-bold shadow-[0_6px_0_rgb(190,24,93)] hover:translate-y-1 hover:shadow-[0_3px_0_rgb(190,24,93)] transition-all">
+                    👨‍🏫 관리자 (방 만들기)
+                </a>
+                <a href="./streams/index.html"
+                   class="w-full text-center bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xl py-3.5 rounded-2xl font-bold transition-all">
+                    🎓 학생 입장하기
+                </a>
+            </div>
+        </section>
+
+        <!--
+        ★ 나중에 3번째 게임을 추가할 때는 위 <section>...</section> 블록을 복사해서 아래에 붙여넣고
+        href="./새폴더이름/admin.html" 과 "./새폴더이름/index.html" 로만 바꾸면 됩니다.
+        -->
+
+    </main>
+
+    <!-- 하단 안내 -->
+    <footer class="text-center text-indigo-200/70 text-sm">
+        학생들은 관리자 화면의 QR코드를 스캔하거나 위 '학생 입장하기' 버튼으로 바로 접속할 수 있습니다.
+    </footer>
+
+</body>
+</html>

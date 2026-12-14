@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>스트림스 게임 관리자</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+    <!-- QR 코드 생성 라이브러리 추가 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        body { font-family: 'Jua', sans-serif; background: linear-gradient(135deg, #1e3a8a, #4c1d95); color: white; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="flex flex-col items-center py-6 px-6 min-h-screen overflow-x-hidden">
+    
+    <h1 class="text-4xl font-bold mb-4 drop-shadow-md">스트림스 관리자 대시보드</h1>
+    
+    <!-- 1. 방 생성 영역 -->
+    <div id="setup-section" class="bg-white/10 p-10 rounded-3xl backdrop-blur-md text-center max-w-lg w-full mt-10">
+        <p class="mb-8 text-xl text-indigo-100">새로운 게임 방을 만들어 학생들을 초대하세요.</p>
+        <button id="btn-create-room" class="bg-pink-500 hover:bg-pink-400 text-white text-3xl px-10 py-5 rounded-2xl font-bold shadow-[0_8px_0_rgb(190,24,93)] hover:translate-y-1 hover:shadow-[0_4px_0_rgb(190,24,93)] transition-all">
+            새 게임 방 만들기
+        </button>
+    </div>
+
+    <!-- 2. 게임 진행 영역 -->
+    <div id="game-section" class="hidden flex-col items-center w-full max-w-7xl mt-2">
+        <div class="flex flex-col lg:flex-row items-center lg:items-start gap-6 w-full justify-start mb-6">
+            
+            <!-- [좌측 영역]: 번호 뽑기 컨트롤 -->
+            <div class="flex flex-col items-center lg:w-4/12 shrink-0">
+                <div class="flex items-center gap-3 mb-4 text-xl bg-white/20 px-6 py-2.5 rounded-full backdrop-blur-sm">
+                    접속 PIN: <span id="room-pin" class="font-bold text-yellow-300 text-4xl tracking-wider"></span>
+                </div>
+                
+                <!-- QR 코드 팝업 버튼 추가 -->
+                <button onclick="openQrModal()" class="mb-4 bg-indigo-500/80 hover:bg-indigo-400 border border-indigo-300/50 text-white text-lg px-6 py-2 rounded-xl font-bold transition-all shadow-md">
+                    📱 학생 접속용 QR코드 보기
+                </button>
+
+                <div class="h-56 w-56 bg-white rounded-[2.5rem] shadow-2xl flex items-center justify-center border-8 border-indigo-300 mb-4">
+                    <span id="current-number" class="text-[8rem] font-bold text-indigo-900 leading-none">?</span>
+                </div>
+                
+                <button id="btn-draw" class="bg-yellow-400 hover:bg-yellow-300 text-yellow-900 text-3xl px-8 py-4 rounded-3xl font-bold shadow-[0_8px_0_rgb(161,98,7)] hover:translate-y-1 hover:shadow-[0_4px_0_rgb(161,98,7)] transition-all w-full max-w-xs">
+                    번호 뽑기 (<span id="draw-count">0</span>/20)
+                </button>
+
+                <!-- 다시 하기 버튼 -->
+                <button id="btn-reset-game" class="hidden mt-4 bg-green-500 hover:bg-green-400 text-white text-2xl px-8 py-4 rounded-2xl font-bold shadow-[0_6px_0_rgb(21,128,61)] hover:translate-y-1 hover:shadow-[0_3px_0_rgb(21,128,61)] transition-all w-full max-w-xs">
+                    🔄 같은 방에서 다시 하기
+                </button>
+            </div>
+
+            <!-- [우측 영역]: 실시간 학생 대시보드 -->
+            <div class="lg:w-8/12 w-full bg-white/10 p-6 rounded-3xl backdrop-blur-md h-[580px] overflow-hidden flex flex-col">
+                <div class="flex justify-between items-center mb-3">
+                    <h2 class="text-2xl font-bold text-indigo-100">🏆 실시간 학생 순위표</h2>
+                    <div class="text-sm md:text-base bg-white/20 px-4 py-1.5 rounded-xl border border-white/20 font-bold">
+                        현재 턴 배치 완료: <span id="placed-status-count" class="text-yellow-300 text-lg">0 / 0</span>명
+                    </div>
+                </div>
+
+                <div class="overflow-y-auto no-scrollbar flex-1 pr-2">
+                    <table class="w-full text-center border-collapse table-fixed">
+                        <colgroup>
+                            <col style="width: 10%;"> 
+                            <col style="width: 32%;"> 
+                            <col style="width: 16%;"> 
+                            <col style="width: 14%;"> 
+                            <col style="width: 28%;"> 
+                        </colgroup>
+                        <thead class="sticky top-0 bg-[#2e267d] z-10">
+                            <tr class="text-lg text-indigo-200">
+                                <th class="p-3 rounded-tl-xl">순위</th>
+                                <th class="p-3 text-left pl-4">이름</th>
+                                <th class="p-3">점수</th>
+                                <th class="p-3">상태</th>
+                                <th class="p-3 rounded-tr-xl">타일 현황 (20칸)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="player-list">
+                            <tr><td colspan="5" class="p-8 text-gray-300 text-lg">아직 입장한 학생이 없습니다.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- 💡 대형 QR 코드 모달 창 -->
+    <div id="qr-modal" class="fixed inset-0 bg-black/80 backdrop-blur-md hidden flex items-center justify-center z-50 p-4" onclick="closeQrModal(event)">
+        <div class="bg-white rounded-[2rem] p-10 max-w-lg w-full shadow-2xl text-center flex flex-col items-center" onclick="event.stopPropagation()">
+            <h2 class="text-3xl font-bold text-indigo-900 mb-2">학생 접속용 QR코드</h2>
+            <p class="text-gray-500 mb-6">스마트폰이나 태블릿 카메라로 화면을 비춰주세요.</p>
+            
+            <div id="qrcode" class="p-4 border-4 border-indigo-100 rounded-2xl mb-6 flex justify-center bg-white"></div>
+            
+            <div class="bg-indigo-50 w-full p-4 rounded-xl mb-6 border border-indigo-100">
+                <p class="text-gray-600 mb-1">접속 후 아래 PIN 번호를 입력하세요</p>
+                <div class="text-5xl font-bold text-indigo-600 tracking-widest" id="modal-pin-display"></div>
+            </div>
+
+            <button onclick="closeQrModal(event)" class="w-full bg-slate-200 hover:bg-slate-300 text-slate-700 py-4 rounded-xl font-bold text-xl transition-colors">
+                닫기
+            </button>
+        </div>
+    </div>
+
+    <!-- 미배치 학생 알림 모달 창 -->
+    <div id="unplaced-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl text-slate-800 text-center">
+            <div class="text-5xl mb-3">⚠️</div>
+            <h3 class="text-2xl font-bold text-red-600 mb-2">아직 번호를 넣지 않은 학생이 있어요!</h3>
+            <p class="text-gray-600 mb-4 text-sm">아래 학생들이 아직 이번 번호를 배치하지 않았습니다.</p>
+            
+            <div id="unplaced-name-list" class="flex flex-wrap gap-2 justify-center max-h-40 overflow-y-auto bg-slate-100 p-3 rounded-2xl mb-6"></div>
+
+            <div class="flex gap-3">
+                <button onclick="closeUnplacedModal()" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 py-3 rounded-xl font-bold text-lg">
+                    기다리기
+                </button>
+                <button onclick="forceDrawNext()" class="flex-1 bg-red-500 hover:bg-red-400 text-white py-3 rounded-xl font-bold text-lg">
+                    그냥 뽑기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+        import { getDatabase, ref, set, update, onValue, get } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+
+        // ★ [필수] 본인의 Firebase 인증키 객체로 교체하세요 ★
+        const firebaseConfig = {
+            apiKey: "AIzaSyC_R6-EMFx9H_L4Pp0lJWUj5rzZ_ZtCg0g",
+            authDomain: "streams-game-8b9ef.firebaseapp.com",
+            databaseURL: "https://streams-game-8b9ef-default-rtdb.firebaseio.com",
+            projectId: "streams-game-8b9ef",
+            storageBucket: "streams-game-8b9ef.firebasestorage.app",
+            messagingSenderId: "688248392489",
+            appId: "1:688248392489:web:c6576aaab9ae71b1c74538",
+            measurementId: "G-QC5ZWVRRL3"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const auth = getAuth(app);
+
+        // 익명 로그인 보장 함수
+        let authPromise = null;
+        async function ensureAuth() {
+            if (auth.currentUser) return auth.currentUser;
+            if (!authPromise) {
+                authPromise = signInAnonymously(auth).catch((error) => {
+                    authPromise = null;
+                    throw error;
+                });
+            }
+            const credential = await authPromise;
+            return credential.user;
+        }
+
+        // 페이지 접속 시 백그라운드에서 익명 로그인 미리 진행
+        ensureAuth().catch((error) => {
+            console.error("초기 익명 로그인 실패:", error);
+        });
+
+        const baseTiles = [
+            ...Array.from({length: 10}, (_, i) => i + 1),
+            ...Array.from({length: 9}, (_, i) => i + 11),
+            ...Array.from({length: 9}, (_, i) => i + 11),
+            ...Array.from({length: 11}, (_, i) => i + 20),
+            '★'
+        ];
+
+        let availableTiles = [];
+        let currentPin = "";
+        let drawCount = 0;
+        let latestPlayersData = {}; 
+        let qrCodeInstance = null; // QR코드 인스턴스
+
+        const setupSection = document.getElementById('setup-section');
+        const gameSection = document.getElementById('game-section');
+        const roomPinEl = document.getElementById('room-pin');
+        const currentNumberEl = document.getElementById('current-number');
+        const drawCountEl = document.getElementById('draw-count');
+        const btnCreateRoom = document.getElementById('btn-create-room');
+        const btnDraw = document.getElementById('btn-draw');
+        const btnResetGame = document.getElementById('btn-reset-game');
+        const playerListEl = document.getElementById('player-list');
+        const placedStatusCountEl = document.getElementById('placed-status-count');
+        const unplacedModal = document.getElementById('unplaced-modal');
+        const unplacedNameList = document.getElementById('unplaced-name-list');
+        const qrModal = document.getElementById('qr-modal');
+        const modalPinDisplay = document.getElementById('modal-pin-display');
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        function renderPlayers() {
+            playerListEl.innerHTML = '';
+            
+            if (Object.keys(latestPlayersData).length === 0) {
+                playerListEl.innerHTML = `<tr><td colspan="5" class="p-8 text-gray-300 text-lg">아직 입장한 학생이 없습니다.</td></tr>`;
+                placedStatusCountEl.textContent = `0 / 0`;
+                return;
+            }
+
+            const playersArray = Object.values(latestPlayersData);
+            playersArray.sort((a, b) => b.score - a.score);
+
+            let placedCompletedCount = 0;
+
+            playersArray.forEach((player, index) => {
+                let filledCount = 0;
+                for (let i = 0; i < 20; i++) {
+                    if (player.board && player.board[i] !== null && player.board[i] !== undefined) {
+                        filledCount++;
+                    }
+                }
+                
+                const isPlacedThisTurn = (drawCount === 0) || (filledCount >= drawCount);
+                if (isPlacedThisTurn && drawCount > 0) placedCompletedCount++;
+
+                const tr = document.createElement('tr');
+                tr.className = "border-b border-white/10 hover:bg-white/5 transition-colors";
+
+                let boardHtml = `<div class="flex gap-1 justify-center py-2">`;
+                for (let i = 0; i < 20; i++) {
+                    const tile = player.board ? player.board[i] : null;
+                    if (tile === null || tile === undefined) {
+                        boardHtml += `<div class="w-4 h-4 bg-white/20 rounded-sm text-[8px] flex items-center justify-center text-transparent">.</div>`;
+                    } else if (tile === '★') {
+                        boardHtml += `<div class="w-4 h-4 bg-yellow-400 text-yellow-900 rounded-sm font-bold text-[10px] flex items-center justify-center">★</div>`;
+                    } else {
+                        boardHtml += `<div class="w-4 h-4 bg-white text-indigo-900 rounded-sm font-bold text-[10px] flex items-center justify-center">${tile}</div>`;
+                    }
+                }
+                boardHtml += `</div>`;
+
+                let rankDisplay = `${index + 1}`;
+                if (index === 0) rankDisplay = '🥇';
+                else if (index === 1) rankDisplay = '🥈';
+                else if (index === 2) rankDisplay = '🥉';
+
+                let statusBadge = '';
+                if (drawCount === 0) {
+                    statusBadge = `<span class="text-xs bg-slate-500/40 text-slate-200 px-2.5 py-1 rounded-full font-bold">대기</span>`;
+                } else if (isPlacedThisTurn) {
+                    statusBadge = `<span class="text-xs bg-emerald-500/30 border border-emerald-400/50 text-emerald-300 px-2.5 py-1 rounded-full font-bold">완료</span>`;
+                } else {
+                    statusBadge = `<span class="text-xs bg-amber-500/30 border border-amber-400/50 text-amber-300 px-2.5 py-1 rounded-full font-bold animate-pulse">배치중</span>`;
+                }
+
+                tr.innerHTML = `
+                    <td class="p-3 text-2xl font-bold">${rankDisplay}</td>
+                    <td class="p-3 text-lg font-bold text-left pl-4 truncate">${player.name}</td>
+                    <td class="p-3 text-2xl font-bold text-yellow-300">${player.score}점</td>
+                    <td class="p-3">${statusBadge}</td>
+                    <td class="p-3">${boardHtml}</td>
+                `;
+                playerListEl.appendChild(tr);
+            });
+
+            if (drawCount > 0) {
+                placedStatusCountEl.textContent = `${placedCompletedCount} / ${playersArray.length}`;
+            } else {
+                placedStatusCountEl.textContent = `0 / ${playersArray.length}`;
+            }
+        }
+
+        btnCreateRoom.addEventListener('click', async () => {
+            try {
+                // 방 생성 전에 익명 로그인 완료 대기
+                await ensureAuth();
+
+                currentPin = Math.floor(1000 + Math.random() * 9000).toString();
+                availableTiles = [...baseTiles];
+                shuffle(availableTiles);
+                drawCount = 0;
+
+                await set(ref(db, 'rooms/' + currentPin), {
+                    status: 'waiting',
+                    drawnNumbers: [],
+                    players: {} 
+                });
+
+                setupSection.classList.add('hidden');
+                gameSection.classList.remove('hidden');
+                gameSection.classList.add('flex');
+                roomPinEl.textContent = currentPin;
+                modalPinDisplay.textContent = currentPin;
+
+                // 학생 페이지 주소 자동 계산 및 QR 생성
+                generateQRCode();
+
+                onValue(ref(db, `rooms/${currentPin}/players`), (snapshot) => {
+                    if (!snapshot.exists()) {
+                        latestPlayersData = {};
+                    } else {
+                        latestPlayersData = snapshot.val();
+                    }
+                    renderPlayers();
+                });
+            } catch (error) {
+                alert("🚨 방 생성 실패!\n에러 내용: " + error.message);
+            }
+        });
+
+        // 💡 QR 코드 생성 함수
+        function generateQRCode() {
+            // 현재 주소에서 admin.html 부분을 index.html로 치환하여 학생용 주소 만들기
+            let currentUrl = window.location.href.split('?')[0].split('#')[0];
+            let targetUrl = currentUrl.replace('admin.html', 'index.html');
+            if (currentUrl === targetUrl && !targetUrl.endsWith('.html')) {
+                targetUrl = targetUrl + (targetUrl.endsWith('/') ? '' : '/') + 'index.html';
+            }
+
+            document.getElementById('qrcode').innerHTML = "";
+            qrCodeInstance = new QRCode(document.getElementById("qrcode"), {
+                text: targetUrl,
+                width: 200,
+                height: 200,
+                colorDark : "#312e81", // 인디고 900 색상
+                colorLight : "#ffffff",
+                correctLevel : QRCode.CorrectLevel.H
+            });
+        }
+
+        // 모달 열고 닫기 함수
+        window.openQrModal = function() { qrModal.classList.remove('hidden'); };
+        window.closeQrModal = function(e) { 
+            if(e) e.stopPropagation(); 
+            qrModal.classList.add('hidden'); 
+        };
+
+        btnDraw.addEventListener('click', () => {
+            if (drawCount >= 20) return;
+
+            if (drawCount > 0) {
+                const unplacedStudents = [];
+                for (const key in latestPlayersData) {
+                    const p = latestPlayersData[key];
+                    let filled = 0;
+                    for (let i = 0; i < 20; i++) {
+                        if (p.board && p.board[i] !== null && p.board[i] !== undefined) {
+                            filled++;
+                        }
+                    }
+                    if (filled < drawCount) {
+                        unplacedStudents.push(p.name);
+                    }
+                }
+
+                if (unplacedStudents.length > 0) {
+                    unplacedNameList.innerHTML = unplacedStudents.map(name => `
+                        <span class="bg-red-100 text-red-700 px-3 py-1 rounded-lg text-sm font-bold border border-red-200">
+                            ${name}
+                        </span>
+                    `).join('');
+                    unplacedModal.classList.remove('hidden');
+                    return;
+                }
+            }
+
+            executeDrawNumber();
+        });
+
+        async function executeDrawNumber() {
+            const drawnTile = availableTiles.pop();
+            currentNumberEl.textContent = drawnTile;
+            currentNumberEl.className = drawnTile === '★' 
+                ? 'text-[8rem] font-bold text-yellow-400 leading-none drop-shadow-lg' 
+                : 'text-[8rem] font-bold text-indigo-900 leading-none';
+            
+            const drawnRef = ref(db, `rooms/${currentPin}/drawnNumbers/${drawCount}`);
+            await set(drawnRef, drawnTile);
+            
+            drawCount++;
+            drawCountEl.textContent = drawCount;
+            await update(ref(db, `rooms/${currentPin}`), { status: 'playing' });
+            
+            renderPlayers();
+
+            if (drawCount >= 20) {
+                btnDraw.disabled = true;
+                btnDraw.classList.add('opacity-50', 'cursor-not-allowed');
+                btnResetGame.classList.remove('hidden');
+                setTimeout(() => alert("20개의 타일을 모두 뽑았습니다! 최종 랭킹을 확인하세요."), 500);
+            }
+        }
+
+        window.closeUnplacedModal = function() { unplacedModal.classList.add('hidden'); };
+        window.forceDrawNext = function() {
+            unplacedModal.classList.add('hidden');
+            executeDrawNumber();
+        };
+
+        btnResetGame.addEventListener('click', async () => {
+            availableTiles = [...baseTiles];
+            shuffle(availableTiles);
+            drawCount = 0;
+
+            currentNumberEl.textContent = "?";
+            currentNumberEl.className = 'text-[8rem] font-bold text-indigo-900 leading-none';
+            drawCountEl.textContent = drawCount;
+            
+            btnDraw.disabled = false;
+            btnDraw.classList.remove('opacity-50', 'cursor-not-allowed');
+            btnResetGame.classList.add('hidden');
+
+            const updates = {};
+            updates[`rooms/${currentPin}/status`] = 'waiting';
+            updates[`rooms/${currentPin}/drawnNumbers`] = null;
+
+            const playersSnapshot = await get(ref(db, `rooms/${currentPin}/players`));
+            if (playersSnapshot.exists()) {
+                const players = playersSnapshot.val();
+                for (const playerName in players) {
+                    updates[`rooms/${currentPin}/players/${playerName}/board`] = Array(20).fill(null);
+                    updates[`rooms/${currentPin}/players/${playerName}/score`] = 0;
+                }
+            }
+
+            await update(ref(db), updates);
+            alert("게임이 초기화되었습니다! 학생들이 이어서 바로 진행할 수 있습니다.");
+        });
+    </script>
+</body>
+</html>

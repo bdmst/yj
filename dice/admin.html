@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>도박 예방 교육 - 관리자</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        body { font-family: 'Jua', sans-serif; background: linear-gradient(135deg, #1e3a8a, #1e1b4b); color: white; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        
+        .scene { width: 80px; height: 80px; perspective: 600px; }
+        .cube { 
+            width: 100%; height: 100%; position: relative; 
+            transform-style: preserve-3d; 
+            transition: transform 1.5s cubic-bezier(0.25, 1, 0.5, 1); 
+        }
+        .cube-face { 
+            position: absolute; width: 80px; height: 80px; 
+            background: linear-gradient(135deg, #ffffff, #f1f5f9); 
+            border: 3px solid #cbd5e1; border-radius: 12px; 
+            display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); 
+            gap: 4px; padding: 8px; box-shadow: inset 0 0 12px rgba(0,0,0,0.1); 
+        }
+        .dot { background: #4338ca; border-radius: 50%; box-shadow: inset 0 2px 4px rgba(0,0,0,0.4); }
+        .empty-dot { background: transparent; }
+
+        .face-1 { transform: rotateY(0deg) translateZ(40px); }
+        .face-6 { transform: rotateY(180deg) translateZ(40px); }
+        .face-3 { transform: rotateY(90deg) translateZ(40px); }
+        .face-4 { transform: rotateY(-90deg) translateZ(40px); }
+        .face-2 { transform: rotateX(90deg) translateZ(40px); }
+        .face-5 { transform: rotateX(-90deg) translateZ(40px); }
+    </style>
+</head>
+<body class="flex flex-col items-center py-6 px-6 min-h-screen overflow-x-hidden">
+
+    <h1 class="text-4xl font-bold mb-4 drop-shadow-md">🎲 주사위 확률 게임 관리자</h1>
+    
+    <div id="setup-section" class="bg-white/10 p-10 rounded-3xl backdrop-blur-md text-center max-w-lg w-full mt-10">
+        <p class="mb-8 text-xl text-indigo-100">새로운 게임 방을 만들어 학생들을 초대하세요.</p>
+        <button id="btn-create-room" class="bg-blue-500 hover:bg-blue-400 text-white text-3xl px-10 py-5 rounded-2xl font-bold shadow-[0_8px_0_rgb(29,78,216)] hover:translate-y-1 hover:shadow-[0_4px_0_rgb(29,78,216)] transition-all">
+            새 게임 방 만들기
+        </button>
+    </div>
+
+    <div id="game-section" class="hidden flex-col items-center w-full max-w-7xl mt-2">
+        <div class="flex flex-col lg:flex-row items-center lg:items-start gap-6 w-full justify-start mb-6">
+            
+            <div class="flex flex-col items-center lg:w-4/12 shrink-0">
+                <div class="flex items-center gap-3 mb-4 text-xl bg-white/20 px-6 py-2.5 rounded-full backdrop-blur-sm">
+                    접속 PIN: <span id="room-pin" class="font-bold text-yellow-300 text-4xl tracking-wider"></span>
+                </div>
+                
+                <button onclick="openQrModal()" class="mb-4 bg-indigo-500/80 hover:bg-indigo-400 text-white text-lg px-6 py-2 rounded-xl font-bold shadow-md">
+                    📱 학생 접속용 QR코드 보기
+                </button>
+
+                <div class="h-64 w-full bg-white rounded-3xl shadow-2xl flex flex-col items-center justify-center border-8 border-indigo-300 mb-4 overflow-hidden relative">
+                    <div class="text-gray-500 mb-6 font-bold text-xl">주사위 결과</div>
+                    <div id="dice-container" class="flex gap-12 mb-6"></div>
+                    <div id="dice-sum-text" class="text-3xl font-bold text-indigo-900 bg-indigo-50 px-6 py-2 rounded-xl border border-indigo-100 transition-all">
+                        대기중
+                    </div>
+                </div>
+                
+                <button id="btn-draw" class="mb-4 bg-yellow-400 hover:bg-yellow-300 text-yellow-900 text-3xl px-8 py-4 rounded-3xl font-bold shadow-[0_8px_0_rgb(161,98,7)] hover:translate-y-1 hover:shadow-[0_4px_0_rgb(161,98,7)] transition-all w-full">
+                    주사위 굴리기 (<span id="round-count">0</span>/10)
+                </button>
+
+                <!-- 💡 일괄 10만 원 지급 버튼 추가 -->
+                <button id="btn-give-all" class="bg-emerald-500 hover:bg-emerald-400 text-white text-xl px-8 py-4 rounded-2xl font-bold shadow-[0_6px_0_rgb(4,120,87)] hover:translate-y-1 hover:shadow-[0_3px_0_rgb(4,120,87)] transition-all w-full">
+                    💸 전체 학생 10만원 지급
+                </button>
+
+                <button id="btn-reset-game" class="hidden mt-4 bg-gray-500 hover:bg-gray-400 text-white text-2xl px-8 py-4 rounded-2xl font-bold shadow-[0_6px_0_rgb(75,85,99)] hover:translate-y-1 hover:shadow-[0_3px_0_rgb(75,85,99)] transition-all w-full">
+                    🔄 같은 방에서 다시 하기
+                </button>
+            </div>
+
+            <div class="lg:w-8/12 w-full bg-white/10 p-6 rounded-3xl backdrop-blur-md h-[580px] overflow-hidden flex flex-col">
+                <div class="flex justify-between items-center mb-3">
+                    <h2 class="text-2xl font-bold text-indigo-100">🏆 실시간 학생 자산 순위표</h2>
+                    <div class="text-base bg-white/20 px-4 py-1.5 rounded-xl border border-white/20 font-bold">
+                        베팅 상태: <span id="placed-status-count" class="text-yellow-300 text-lg">0 / 0</span>명
+                    </div>
+                </div>
+
+                <div class="overflow-y-auto no-scrollbar flex-1 pr-2">
+                    <table class="w-full text-center border-collapse">
+                        <colgroup>
+                            <col style="width: 10%;">
+                            <col style="width: 25%;">
+                            <col style="width: 25%;">
+                            <col style="width: 15%;">
+                            <col style="width: 25%;"> <!-- 버튼 2개가 들어가도록 넓이 조정 -->
+                        </colgroup>
+                        <thead class="sticky top-0 bg-[#1e1b4b] z-10">
+                            <tr class="text-lg text-indigo-200">
+                                <th class="p-3 rounded-tl-xl">순위</th>
+                                <th class="p-3 text-left pl-4">이름</th>
+                                <th class="p-3">보유 금액</th>
+                                <th class="p-3">상태</th>
+                                <th class="p-3 rounded-tr-xl">관리</th>
+                            </tr>
+                        </thead>
+                        <tbody id="player-list">
+                            <tr><td colspan="5" class="p-8 text-gray-300 text-lg">아직 입장한 학생이 없습니다.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <div id="unplaced-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl text-slate-800 text-center">
+            <h3 class="text-2xl font-bold text-red-600 mb-2">아직 베팅하지 않은 학생이 있어요!</h3>
+            <p class="text-gray-600 mb-4 text-sm">파산하지 않은 학생 중 베팅을 제출하지 않은 학생입니다.</p>
+            <div id="unplaced-name-list" class="flex flex-wrap gap-2 justify-center max-h-40 overflow-y-auto bg-slate-100 p-3 rounded-2xl mb-6"></div>
+            <div class="flex gap-3">
+                <button onclick="closeUnplacedModal()" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 py-3 rounded-xl font-bold text-lg">기다리기</button>
+                <button onclick="forceDrawNext()" class="flex-1 bg-red-500 hover:bg-red-400 text-white py-3 rounded-xl font-bold text-lg">그냥 굴리기</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="qr-modal" class="fixed inset-0 bg-black/80 backdrop-blur-md hidden flex items-center justify-center z-50 p-4" onclick="closeQrModal(event)">
+        <div class="bg-white rounded-[2rem] p-10 max-w-lg w-full shadow-2xl text-center flex flex-col items-center" onclick="event.stopPropagation()">
+            <h2 class="text-3xl font-bold text-indigo-900 mb-2">학생 접속용 QR코드</h2>
+            <div id="qrcode" class="p-4 border-4 border-indigo-100 rounded-2xl mb-6 flex justify-center bg-white"></div>
+            <div class="text-5xl font-bold text-indigo-600 tracking-widest mb-6" id="modal-pin-display"></div>
+            <button onclick="closeQrModal(event)" class="w-full bg-slate-200 hover:bg-slate-300 text-slate-700 py-4 rounded-xl font-bold text-xl">닫기</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+        import { getDatabase, ref, set, update, onValue, get, remove } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCYtAU4RvtZWYZcQZPwQ-oINJCxL6l4dR0",
+            authDomain: "dice-game-b692a.firebaseapp.com",
+            databaseURL: "https://dice-game-b692a-default-rtdb.firebaseio.com",
+            projectId: "dice-game-b692a",
+            storageBucket: "dice-game-b692a.firebasestorage.app",
+            messagingSenderId: "1050517273026",
+            appId: "1:1050517273026:web:34a8dc042093c4d56cbe5b",
+            measurementId: "G-G0192FW3ER"
+        };
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const auth = getAuth(app);
+
+        // 익명 로그인 보장 함수
+        let authPromise = null;
+        async function ensureAuth() {
+            if (auth.currentUser) return auth.currentUser;
+            if (!authPromise) {
+                authPromise = signInAnonymously(auth).catch((error) => {
+                    authPromise = null;
+                    throw error;
+                });
+            }
+            const credential = await authPromise;
+            return credential.user;
+        }
+
+        // 페이지 접속 시 백그라운드에서 익명 로그인 미리 진행
+        ensureAuth().catch((error) => {
+            console.error("초기 익명 로그인 실패:", error);
+        });
+
+        let currentPin = "";
+        let roundCount = 0;
+        let latestPlayersData = {}; 
+        // (확률의 역수) ÷ 3.5 를 적용한 배수
+        const multipliers = { 2: 10.29, 3: 5.14, 4: 3.43, 5: 2.57, 6: 2.06, 7: 1.71, 8: 2.06, 9: 2.57, 10: 3.43, 11: 5.14, 12: 10.29 };
+
+        function createCubeHTML(id) {
+            const dots = {
+                1: [0,0,0, 0,1,0, 0,0,0], 2: [1,0,0, 0,0,0, 0,0,1], 3: [1,0,0, 0,1,0, 0,0,1],
+                4: [1,0,1, 0,0,0, 1,0,1], 5: [1,0,1, 0,1,0, 1,0,1], 6: [1,0,1, 1,0,1, 1,0,1]
+            };
+            let facesHTML = '';
+            for(let i=1; i<=6; i++) {
+                let dotGrid = dots[i].map(d => d ? '<div class="dot"></div>' : '<div class="empty-dot"></div>').join('');
+                facesHTML += `<div class="cube-face face-${i}">${dotGrid}</div>`;
+            }
+            return `<div class="scene"><div id="${id}" class="cube">${facesHTML}</div></div>`;
+        }
+        document.getElementById('dice-container').innerHTML = createCubeHTML('cube1') + createCubeHTML('cube2');
+
+        let currentRotX1 = 0, currentRotY1 = 0;
+        let currentRotX2 = 0, currentRotY2 = 0;
+
+        document.getElementById('btn-create-room').addEventListener('click', async () => {
+            try {
+                // 방 생성 전에 익명 로그인 완료 대기
+                await ensureAuth();
+
+                currentPin = Math.floor(1000 + Math.random() * 9000).toString();
+                roundCount = 0;
+                
+                await set(ref(db, 'dice_rooms/' + currentPin), {
+                    status: 'betting', round: 0, players: {} 
+                });
+
+                document.getElementById('setup-section').classList.add('hidden');
+                document.getElementById('game-section').classList.remove('hidden');
+                document.getElementById('game-section').classList.add('flex');
+                document.getElementById('room-pin').textContent = currentPin;
+                document.getElementById('modal-pin-display').textContent = currentPin;
+                generateQRCode();
+
+                onValue(ref(db, `dice_rooms/${currentPin}/players`), (snapshot) => {
+                    latestPlayersData = snapshot.exists() ? snapshot.val() : {};
+                    renderPlayers();
+                });
+            } catch (error) {
+                alert("🚨 방 생성 실패!\n에러 내용: " + error.message);
+            }
+        });
+
+        // 💡 개별 학생 10만원 지급 함수
+        window.giveMoney = async function(playerName) {
+            if (confirm(`${playerName} 학생에게 10만원을 지급하시겠습니까? (파산한 경우 부활합니다)`)) {
+                const p = latestPlayersData[playerName];
+                await update(ref(db, `dice_rooms/${currentPin}/players/${playerName}`), {
+                    balance: (p.balance || 0) + 100000
+                });
+            }
+        };
+
+        // 💡 전체 학생 10만원 일괄 지급 이벤트
+        document.getElementById('btn-give-all').addEventListener('click', async () => {
+            if (confirm("방에 있는 모든 학생에게 일괄적으로 10만원씩 지급하시겠습니까? (파산한 학생도 부활합니다)")) {
+                const updates = {};
+                for (const key in latestPlayersData) {
+                    const p = latestPlayersData[key];
+                    updates[`dice_rooms/${currentPin}/players/${key}/balance`] = (p.balance || 0) + 100000;
+                }
+                await update(ref(db), updates);
+                alert("✅ 모든 학생에게 10만원이 지급되었습니다.");
+            }
+        });
+
+        window.kickPlayer = async function(playerName) {
+            if (confirm(`${playerName} 학생을 정말 강제 퇴장시키겠습니까?`)) {
+                await remove(ref(db, `dice_rooms/${currentPin}/players/${playerName}`));
+            }
+        };
+
+        function renderPlayers() {
+            const listEl = document.getElementById('player-list');
+            listEl.innerHTML = '';
+            const players = Object.values(latestPlayersData).sort((a, b) => b.balance - a.balance);
+            let readyCount = 0;
+            let activePlayers = 0;
+
+            if (players.length === 0) {
+                listEl.innerHTML = `<tr><td colspan="5" class="p-8 text-gray-300 text-lg">아직 입장한 학생이 없습니다.</td></tr>`;
+                document.getElementById('placed-status-count').textContent = '0 / 0';
+                return;
+            }
+
+            players.forEach((p, idx) => {
+                const tr = document.createElement('tr');
+                tr.className = "border-b border-white/10";
+                
+                let statusBadge = '';
+                if (p.balance <= 0) {
+                    statusBadge = `<span class="text-xs bg-red-500 text-white px-2 py-1 rounded-full font-bold">파산</span>`;
+                } else {
+                    activePlayers++;
+                    if (p.status === 'submitted') {
+                        readyCount++;
+                        statusBadge = `<span class="text-xs bg-green-500 text-white px-2 py-1 rounded-full font-bold">베팅완료</span>`;
+                    } else if (p.status === 'show_result') {
+                        statusBadge = `<span class="text-xs bg-purple-500 text-white px-2 py-1 rounded-full font-bold">결과확인중</span>`;
+                    } else {
+                        statusBadge = `<span class="text-xs bg-yellow-500 text-white px-2 py-1 rounded-full font-bold">고민중</span>`;
+                    }
+                }
+
+                // 💡 관리 탭에 [+10만] 버튼 추가
+                tr.innerHTML = `
+                    <td class="p-3 text-xl font-bold">${idx + 1}</td>
+                    <td class="p-3 text-lg font-bold text-left pl-4">${p.name}</td>
+                    <td class="p-3 text-xl text-yellow-300">${p.balance.toLocaleString()} 원</td>
+                    <td class="p-3">${statusBadge}</td>
+                    <td class="p-3 flex justify-center gap-2">
+                        <button onclick="giveMoney('${p.name}')" class="bg-emerald-500 hover:bg-emerald-400 text-white px-3 py-1 rounded-lg text-sm font-bold transition-colors">+10만</button>
+                        <button onclick="kickPlayer('${p.name}')" class="bg-red-500 hover:bg-red-400 text-white px-3 py-1 rounded-lg text-sm font-bold transition-colors">퇴장</button>
+                    </td>
+                `;
+                listEl.appendChild(tr);
+            });
+            document.getElementById('placed-status-count').textContent = `${readyCount} / ${activePlayers} (제출완료)`;
+        }
+
+        document.getElementById('btn-draw').addEventListener('click', () => {
+            if (roundCount >= 10) return alert("10라운드가 모두 종료되었습니다!");
+            
+            const unplaced = [];
+            for (const key in latestPlayersData) {
+                const p = latestPlayersData[key];
+                if (p.balance > 0 && p.status !== 'submitted') unplaced.push(p.name);
+            }
+
+            if (unplaced.length > 0) {
+                document.getElementById('unplaced-name-list').innerHTML = unplaced.map(name => 
+                    `<span class="bg-red-100 text-red-700 px-3 py-1 rounded-lg text-sm font-bold">${name}</span>`
+                ).join('');
+                document.getElementById('unplaced-modal').classList.remove('hidden');
+            } else {
+                executeRoll();
+            }
+        });
+
+        window.forceDrawNext = function() {
+            document.getElementById('unplaced-modal').classList.add('hidden');
+            executeRoll();
+        };
+        window.closeUnplacedModal = () => document.getElementById('unplaced-modal').classList.add('hidden');
+
+        function rollDice3D(d1, d2) {
+            const target = {
+                1: { x: 0, y: 0 }, 6: { x: 0, y: 180 },
+                3: { x: 0, y: -90 }, 4: { x: 0, y: 90 },
+                2: { x: -90, y: 0 }, 5: { x: 90, y: 0 }
+            };
+
+            currentRotX1 += Math.floor(Math.random() * 4 + 3) * 360;
+            currentRotY1 += Math.floor(Math.random() * 4 + 3) * 360;
+            currentRotX2 += Math.floor(Math.random() * 4 + 3) * 360;
+            currentRotY2 += Math.floor(Math.random() * 4 + 3) * 360;
+
+            currentRotX1 = currentRotX1 - (currentRotX1 % 360) + target[d1].x;
+            currentRotY1 = currentRotY1 - (currentRotY1 % 360) + target[d1].y;
+            currentRotX2 = currentRotX2 - (currentRotX2 % 360) + target[d2].x;
+            currentRotY2 = currentRotY2 - (currentRotY2 % 360) + target[d2].y;
+
+            document.getElementById('cube1').style.transform = `rotateX(${currentRotX1}deg) rotateY(${currentRotY1}deg)`;
+            document.getElementById('cube2').style.transform = `rotateX(${currentRotX2}deg) rotateY(${currentRotY2}deg)`;
+        }
+
+        async function executeRoll() {
+            const btnDraw = document.getElementById('btn-draw');
+            const sumTextEl = document.getElementById('dice-sum-text');
+            
+            btnDraw.disabled = true; 
+            btnDraw.classList.add('opacity-50', 'cursor-not-allowed');
+
+            const d1 = Math.floor(Math.random() * 6) + 1;
+            const d2 = Math.floor(Math.random() * 6) + 1;
+            const sum = d1 + d2;
+
+            sumTextEl.textContent = '굴리는 중...';
+            sumTextEl.classList.add('animate-pulse', 'text-pink-500');
+
+            rollDice3D(d1, d2);
+
+            setTimeout(async () => {
+                roundCount++;
+                document.getElementById('round-count').textContent = roundCount;
+                sumTextEl.classList.remove('animate-pulse', 'text-pink-500');
+                sumTextEl.textContent = `${d1} + ${d2} = ${sum}`;
+
+                const updates = {};
+                updates[`dice_rooms/${currentPin}/lastRoll`] = { d1, d2, sum };
+                updates[`dice_rooms/${currentPin}/round`] = roundCount;
+                updates[`dice_rooms/${currentPin}/status`] = 'betting';
+
+                for (const key in latestPlayersData) {
+                    const p = latestPlayersData[key];
+                    
+                    if (p.balance <= 0 && p.status !== 'submitted') continue;
+                    
+                    let winnings = 0;
+                    if (p.bets && p.bets[sum]) winnings = Math.round(p.bets[sum] * multipliers[sum]);
+                    
+                    updates[`dice_rooms/${currentPin}/players/${key}/balance`] = p.balance + winnings;
+                    updates[`dice_rooms/${currentPin}/players/${key}/lastWin`] = winnings;
+                    updates[`dice_rooms/${currentPin}/players/${key}/status`] = 'show_result'; 
+                }
+
+                await update(ref(db), updates);
+                
+                if (roundCount >= 10) {
+                    document.getElementById('btn-reset-game').classList.remove('hidden'); 
+                    setTimeout(() => alert("게임이 모두 종료되었습니다!"), 500);
+                } else {
+                    btnDraw.disabled = false;
+                    btnDraw.classList.remove('opacity-50', 'cursor-not-allowed');
+                }
+            }, 1500); 
+        }
+
+        document.getElementById('btn-reset-game').addEventListener('click', async () => {
+            roundCount = 0;
+            document.getElementById('round-count').textContent = roundCount;
+            document.getElementById('dice-sum-text').textContent = "대기중";
+            
+            const btnDraw = document.getElementById('btn-draw');
+            btnDraw.disabled = false;
+            btnDraw.classList.remove('opacity-50', 'cursor-not-allowed');
+            document.getElementById('btn-reset-game').classList.add('hidden');
+
+            const updates = {};
+            updates[`dice_rooms/${currentPin}/round`] = 0;
+            updates[`dice_rooms/${currentPin}/status`] = 'betting';
+            updates[`dice_rooms/${currentPin}/lastRoll`] = null;
+
+            for (const key in latestPlayersData) {
+                updates[`dice_rooms/${currentPin}/players/${key}/balance`] = 1000000;
+                updates[`dice_rooms/${currentPin}/players/${key}/status`] = 'waiting';
+                updates[`dice_rooms/${currentPin}/players/${key}/lastWin`] = 0;
+                updates[`dice_rooms/${currentPin}/players/${key}/bets`] = null;
+            }
+
+            await update(ref(db), updates);
+            alert("게임이 초기화되었습니다! 학생들이 이어서 바로 진행할 수 있습니다.");
+        });
+
+        function generateQRCode() {
+            let targetUrl = window.location.href.replace('admin.html', 'index.html');
+            document.getElementById('qrcode').innerHTML = "";
+            new QRCode(document.getElementById("qrcode"), { text: targetUrl, width: 180, height: 180 });
+        }
+        window.openQrModal = () => document.getElementById('qr-modal').classList.remove('hidden');
+        window.closeQrModal = (e) => { if(e) e.stopPropagation(); document.getElementById('qr-modal').classList.add('hidden'); };
+    </script>
+</body>
+</html>

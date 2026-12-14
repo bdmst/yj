@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>스트림스 플레이어</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Jua', sans-serif; background: #e2e8f0; color: #1e3a8a; }
+        .grid-container { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; width: 100%; max-width: 420px; margin: 0 auto; }
+        
+        /* ★ 20개 빈칸(box) 폰트 크기 확대 및 완벽한 중앙 정렬 적용 */
+        .box { 
+            aspect-ratio: 1; background: white; border: 3px solid #cbd5e1; border-radius: 14px;
+            font-size: 2rem; /* 1.5rem에서 2rem으로 확대 */
+            font-weight: bold; display: flex; justify-content: center; align-items: center;
+            line-height: 1; /* 글자가 위로 쏠리는 현상 방지 */
+            padding-top: 4px; /* Jua 폰트 특성상 미세한 상단 쏠림 보정 */
+            cursor: pointer; transition: all 0.2s; position: relative;
+        }
+        .box:not(.filled):hover { border-color: #3b82f6; background: #eff6ff; }
+        .box.filled { background: #f8fafc; border-color: #94a3b8; cursor: not-allowed; color: #1e3a8a; }
+        .box.star { color: #d97706; text-shadow: 0 0 5px rgba(217,119,6,0.3); font-size: 2.2rem; }
+
+        /* 그룹별 시각 구분 스타일 */
+        .group-color-0 { background-color: #dbeafe !important; border-color: #3b82f6 !important; }
+        .group-color-1 { background-color: #fef3c7 !important; border-color: #f59e0b !important; }
+        .group-color-2 { background-color: #dcfce7 !important; border-color: #10b981 !important; }
+        .group-color-3 { background-color: #fce7f3 !important; border-color: #ec4899 !important; }
+        .group-color-4 { background-color: #f3e8ff !important; border-color: #a855f7 !important; }
+        .group-color-5 { background-color: #ffedd5 !important; border-color: #f97316 !important; }
+        .group-color-6 { background-color: #ccfbf1 !important; border-color: #14b8a6 !important; }
+        
+        /* 그룹 구분 뱃지 */
+        .group-badge {
+            position: absolute; top: -6px; left: -6px; width: 20px; height: 20px;
+            border-radius: 50%; font-size: 11px; color: white; display: flex;
+            align-items: center; justify-content: center; font-weight: bold;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2); z-index: 10;
+            padding-top: 2px;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center py-8 px-4 min-h-screen">
+
+    <!-- 1. 입장 로그인 영역 -->
+    <div id="login-section" class="w-full max-w-sm bg-white p-8 rounded-3xl shadow-xl mt-10">
+        <h1 class="text-3xl font-bold text-center mb-6 text-indigo-900">🎲 스트림스 입장</h1>
+        <div class="mb-4">
+            <label class="block text-gray-700 text-lg mb-2">선생님이 알려준 PIN 번호</label>
+            <input type="text" id="pin-input" class="w-full px-4 py-3 rounded-xl border-2 border-gray-300 text-2xl text-center" placeholder="예: 1234">
+        </div>
+        <div class="mb-6">
+            <label class="block text-gray-700 text-lg mb-2">내 이름 (또는 닉네임)</label>
+            <input type="text" id="name-input" class="w-full px-4 py-3 rounded-xl border-2 border-gray-300 text-xl text-center" placeholder="이름을 입력하세요">
+        </div>
+        <button id="btn-join" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-2xl py-4 rounded-xl font-bold shadow-lg transition-all">
+            게임 방 들어가기
+        </button>
+    </div>
+
+    <!-- 2. 게임 플레이 영역 -->
+    <div id="game-section" class="hidden flex-col items-center w-full max-w-md">
+        <div class="flex justify-between w-full mb-4 px-2">
+            <div class="text-lg bg-indigo-100 px-4 py-1.5 rounded-xl border border-indigo-200">참여자: <span id="display-name" class="font-bold"></span></div>
+            <div class="text-lg bg-yellow-100 px-4 py-1.5 rounded-xl border border-yellow-300">현재 점수: <span id="current-score" class="font-bold text-red-500 text-xl">0</span>점</div>
+        </div>
+
+        <div class="bg-white rounded-[2rem] shadow-lg p-5 w-full flex flex-col items-center mb-6 border border-slate-100">
+            <p class="text-gray-500 mb-1">선생님이 뽑은 현재 번호</p>
+            <div class="h-28 w-28 bg-indigo-50 border-4 border-indigo-200 rounded-2xl flex items-center justify-center mb-2">
+                <!-- '대기중' 글자는 적당히, 번호가 나오면 커지도록 설정 -->
+                <span id="current-drawn-number" class="text-4xl font-bold text-indigo-900 leading-none pt-2">대기중</span>
+            </div>
+            <p id="instruction-text" class="text-red-500 text-sm h-5 font-bold">선생님이 번호를 뽑을 때까지 기다려주세요.</p>
+        </div>
+
+        <!-- 20개 빈칸 보드 -->
+        <div class="grid-container mb-6" id="board"></div>
+
+        <!-- 결과 분석 카드 -->
+        <div id="analysis-card" class="hidden w-full bg-white rounded-3xl p-6 shadow-xl border-2 border-indigo-200 mb-8">
+            <h3 class="text-xl font-bold text-indigo-900 border-b pb-3 mb-4 flex items-center gap-2">
+                📊 오름차순 스트림 분석 결과
+            </h3>
+            <div id="stream-group-list" class="flex flex-col gap-2 mb-4 text-sm md:text-base"></div>
+            <div class="bg-indigo-50 p-4 rounded-2xl flex justify-between items-center border border-indigo-100">
+                <span class="text-gray-700 font-bold">최종 계산 점수</span>
+                <span id="analysis-total-score" class="text-3xl font-bold text-indigo-600">0점</span>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+        import { getDatabase, ref, get, set, update, onValue } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
+
+        // ★ [필수] 본인의 Firebase 인증 설정 객체를 덮어쓰세요 ★
+        const firebaseConfig = {
+            apiKey: "AIzaSyC_R6-EMFx9H_L4Pp0lJWUj5rzZ_ZtCg0g",
+            authDomain: "streams-game-8b9ef.firebaseapp.com",
+            databaseURL: "https://streams-game-8b9ef-default-rtdb.firebaseio.com",
+            projectId: "streams-game-8b9ef",
+            storageBucket: "streams-game-8b9ef.firebasestorage.app",
+            messagingSenderId: "688248392489",
+            appId: "1:688248392489:web:c6576aaab9ae71b1c74538",
+            measurementId: "G-QC5ZWVRRL3"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const auth = getAuth(app);
+
+        // 익명 로그인 보장 함수
+        let authPromise = null;
+        async function ensureAuth() {
+            if (auth.currentUser) return auth.currentUser;
+            if (!authPromise) {
+                authPromise = signInAnonymously(auth).catch((error) => {
+                    authPromise = null;
+                    throw error;
+                });
+            }
+            const credential = await authPromise;
+            return credential.user;
+        }
+
+        // 페이지 접속 시 백그라운드에서 익명 로그인 미리 진행
+        ensureAuth().catch((error) => {
+            console.error("초기 익명 로그인 실패:", error);
+        });
+
+        const loginSection = document.getElementById('login-section');
+        const gameSection = document.getElementById('game-section');
+        const boardEl = document.getElementById('board');
+        const currentNumberEl = document.getElementById('current-drawn-number');
+        const instructionText = document.getElementById('instruction-text');
+        const scoreEl = document.getElementById('current-score');
+        const analysisCard = document.getElementById('analysis-card');
+        const streamGroupList = document.getElementById('stream-group-list');
+        const analysisTotalScore = document.getElementById('analysis-total-score');
+
+        let roomPin = "";
+        let playerName = "";
+        let currentNumberToPlace = null;
+        let drawnCount = 0;
+        let placedCount = 0;
+        let boardData = Array(20).fill(null);
+
+        const scoreTable = [0, 0, 1, 3, 5, 7, 9, 11, 15, 20, 25, 30, 35, 40, 50, 60, 70, 85, 100, 150, 300];
+        const groupBadgeColors = ['#3b82f6', '#f59e0b', '#10b981', '#ec4899', '#a855f7', '#f97316', '#14b8a6'];
+
+        for(let i=0; i<20; i++) {
+            const box = document.createElement('div');
+            box.className = 'box';
+            box.dataset.index = i;
+            
+            box.addEventListener('click', async () => {
+                if (currentNumberToPlace === null || boardData[i] !== null) return;
+                if (placedCount >= drawnCount) {
+                    alert("이번 번호 배치가 이미 완료되었습니다. 다음 번호를 기다리세요.");
+                    return;
+                }
+
+                boardData[i] = currentNumberToPlace;
+                box.textContent = currentNumberToPlace;
+                box.classList.add('filled');
+                if (currentNumberToPlace === '★') box.classList.add('star');
+                
+                placedCount++;
+                currentNumberToPlace = null;
+                instructionText.textContent = "다음 번호를 기다리는 중...";
+                instructionText.className = "text-gray-500 text-sm h-5 font-bold";
+
+                const result = analyzeAndCalculateScore(boardData);
+                scoreEl.textContent = result.totalScore;
+
+                if (placedCount >= 20) {
+                    renderGroupVisuals(result.groups);
+                    showAnalysisReport(result);
+                }
+
+                await update(ref(db, `rooms/${roomPin}/players/${playerName}`), {
+                    board: boardData,
+                    score: result.totalScore
+                });
+            });
+            boardEl.appendChild(box);
+        }
+
+        document.getElementById('btn-join').addEventListener('click', async () => {
+            const pin = document.getElementById('pin-input').value.trim();
+            const name = document.getElementById('name-input').value.trim();
+
+            if (!pin || !name) {
+                alert("PIN 번호와 이름을 입력해 주세요.");
+                return;
+            }
+
+            try {
+                // 방 입장 전에 익명 로그인 완료 대기
+                await ensureAuth();
+
+                const snapshot = await get(ref(db, `rooms/${pin}`));
+                if (!snapshot.exists()) {
+                    alert("존재하지 않는 방 번호입니다.");
+                    return;
+                }
+
+                roomPin = pin;
+                playerName = name;
+
+                await set(ref(db, `rooms/${roomPin}/players/${playerName}`), {
+                    name: playerName, score: 0, board: boardData
+                });
+
+                document.getElementById('display-name').textContent = playerName;
+                loginSection.classList.add('hidden');
+                gameSection.classList.remove('hidden');
+                gameSection.classList.add('flex');
+
+                onValue(ref(db, `rooms/${roomPin}/drawnNumbers`), (data) => {
+                    const numbers = data.val();
+                    
+                    if (!numbers) {
+                        resetLocalGame();
+                        return;
+                    }
+
+                    if (numbers && numbers.length > drawnCount) {
+                        drawnCount = numbers.length;
+                        const latestNumber = numbers[numbers.length - 1];
+                        currentNumberToPlace = latestNumber;
+                        
+                        currentNumberEl.textContent = latestNumber;
+                        
+                        // ★ 뽑힌 숫자를 더 크고 정가운데 배치되도록 수정 (text-7xl 및 leading-none)
+                        currentNumberEl.className = latestNumber === '★' 
+                            ? 'text-7xl font-bold text-yellow-500 drop-shadow-md leading-none pt-3' 
+                            : 'text-7xl font-bold text-indigo-900 leading-none pt-3';
+                        
+                        instructionText.textContent = "아래 빈칸 중 하나를 눌러 숫자를 배치하세요!";
+                        instructionText.className = "text-blue-600 font-bold text-sm h-5 animate-pulse";
+                    }
+                });
+            } catch (error) {
+                alert("🚨 접속 실패!\n에러 내용: " + error.message);
+            }
+        });
+
+        function resetLocalGame() {
+            drawnCount = 0;
+            placedCount = 0;
+            currentNumberToPlace = null;
+            boardData = Array(20).fill(null);
+            
+            currentNumberEl.textContent = "대기중";
+            currentNumberEl.className = "text-4xl font-bold text-indigo-900 leading-none pt-2";
+            instructionText.textContent = "새 게임이 시작되었습니다!";
+            instructionText.className = "text-green-600 font-bold text-sm h-5";
+            scoreEl.textContent = "0";
+            analysisCard.classList.add('hidden');
+            
+            const boxes = document.querySelectorAll('.box');
+            boxes.forEach(box => {
+                box.textContent = "";
+                box.className = 'box';
+                box.innerHTML = '';
+            });
+        }
+
+        function analyzeAndCalculateScore(board) {
+            let groups = [];
+            let currentGroup = [];
+            let totalScore = 0;
+
+            for (let i = 0; i < 20; i++) {
+                const val = board[i];
+                if (val === null) {
+                    if (currentGroup.length > 0) {
+                        groups.push([...currentGroup]);
+                        currentGroup = [];
+                    }
+                    continue;
+                }
+
+                if (currentGroup.length === 0) {
+                    currentGroup.push({ index: i, value: val });
+                } else {
+                    const prevVal = currentGroup[currentGroup.length - 1].value;
+                    if (val === '★' || prevVal === '★' || prevVal <= val) {
+                        currentGroup.push({ index: i, value: val });
+                    } else {
+                        groups.push([...currentGroup]);
+                        currentGroup = [{ index: i, value: val }];
+                    }
+                }
+            }
+            if (currentGroup.length > 0) {
+                groups.push([...currentGroup]);
+            }
+
+            groups.forEach(group => {
+                const len = group.length;
+                const score = len >= 20 ? scoreTable[20] : scoreTable[len] || 0;
+                totalScore += score;
+            });
+
+            return { groups, totalScore };
+        }
+
+        function renderGroupVisuals(groups) {
+            const boxes = document.querySelectorAll('.box');
+
+            groups.forEach((group, gIdx) => {
+                const colorClass = `group-color-${gIdx % 7}`;
+                const badgeColor = groupBadgeColors[gIdx % 7];
+
+                group.forEach((item, itemIdx) => {
+                    const box = boxes[item.index];
+                    box.classList.add(colorClass);
+
+                    if (itemIdx === 0) {
+                        const badge = document.createElement('div');
+                        badge.className = 'group-badge';
+                        badge.style.backgroundColor = badgeColor;
+                        badge.textContent = gIdx + 1;
+                        box.appendChild(badge);
+                    }
+                });
+            });
+        }
+
+        function showAnalysisReport(result) {
+            streamGroupList.innerHTML = '';
+            
+            result.groups.forEach((group, idx) => {
+                const len = group.length;
+                const score = len >= 20 ? scoreTable[20] : scoreTable[len] || 0;
+                const badgeColor = groupBadgeColors[idx % 7];
+
+                const row = document.createElement('div');
+                row.className = "flex justify-between items-center p-2 rounded-xl bg-slate-50 border border-slate-200";
+                row.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span class="w-5 h-5 rounded-full text-white text-xs flex items-center justify-center font-bold" style="background-color: ${badgeColor}; pt-0.5">
+                            ${idx + 1}
+                        </span>
+                        <span class="font-bold text-gray-700">${len}개 연속 연결</span>
+                    </div>
+                    <span class="font-bold text-indigo-600">+${score}점</span>
+                `;
+                streamGroupList.appendChild(row);
+            });
+
+            analysisTotalScore.textContent = `${result.totalScore}점`;
+            analysisCard.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
